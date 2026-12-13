@@ -1,0 +1,29 @@
+version: 1
+id: greeting-01
+audio:
+  path: greeting.wav
+  duration_ms: 1200
+avatar:
+  addr: 127.0.0.1:9999
+  character: go-gopher
+lipsync:
+  mode: envelope
+  interval_ms: 30
+  ttl_ms: 150
+  gain: 1.0
+  form: 0.15
+late_policy: fire
+cues:
+  - at_ms: 0
+    do: expression
+    name: normal
+  - at_ms: 180
+    do: expression
+    name: smile
+    duration_ms: 900
+  - at_ms: 220
+    do: motion
+    name: nod
+  - at_ms: 1100
+    do: expression
+    name: normal

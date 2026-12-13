@@ -1,0 +1,63 @@
+# guppet
+
+대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI입니다.
+
+오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:9999`의 Ravatar gRPC로 명령을 보냅니다.
+
+## 준비
+
+- Go 1.27
+- gRPC로 떠 있는 Ravatar. 현재 기본 주소는 `127.0.0.1:9999`입니다.
+- 음성 합성에는 작업 디렉터리의 `.env`에 `TTS_API_KEY`가 필요합니다. `.env.example`을 복사해 값을 채우면 됩니다.
+
+```sh
+cp .env.example .env
+```
+
+이미 셸에 같은 이름의 환경 변수가 있으면 그 값을 그대로 쓰고, `.env` 값으로 덮어쓰지 않습니다. `.env`는 git에 넣지 않습니다.
+
+Ravatar 토큰이 설정되어 있으면 `RAVARTAR_API_TOKEN`을 사용합니다. 주소는 `--addr` 또는 `GUPPET_RAVARTAR_ADDR`로 바꿀 수 있습니다.
+
+## 명령
+
+```sh
+go run ./cmd/guppet health
+go run ./cmd/guppet play --cue examples/cues/greeting.yaml
+go run ./cmd/guppet play --cue FILE --dry-run
+go run ./cmd/guppet plan --script line.txt --audio take.wav -o sheet.yaml
+go run ./cmd/guppet speak --script line.txt --out-dir takes/demo
+```
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `health` | Ravatar 상태와 캐릭터를 출력합니다 |
+| `play` | 큐시트와 오디오를 재생하며 표정, 모션, 립싱크를 보냅니다 |
+| `plan` | 대본 태그와 오디오 길이로 큐시트를 만듭니다 |
+| `speak` | 태그를 뺀 대본을 `clone:Jia-1` 목소리로 합성하고, 큐시트를 만든 뒤 재생합니다 |
+
+`speak` 옵션 `--voice`, `--speed`, `--instructions`는 `tts.sh`와 같은 뜻입니다. `--no-play`는 파일만 만들고 재생하지 않습니다.
+
+## 대본 태그
+
+```text
+안녕하세요. [smile:900] [nod] 오늘은 새 기능을 소개할게요.
+[surprised] [tilt] 잠깐, 이건 예상 밖인데요?
+```
+
+표정: `normal`, `smile`, `tsun`, `shy`, `wink`, `surprised`, `angry`, `sleepy`
+
+모션: `nod`, `tilt`, `hop`, `breeze`
+
+`[smile:900]`처럼 뒤에 밀리초를 붙이면 그 시간만 표정이 유지됩니다. 숫자를 생략한 `smile`은 900ms 리액션입니다. `[look:0.3,-0.1]`은 시선을 옮깁니다.
+
+## 큐시트
+
+실행 기준은 JSON 또는 YAML 큐시트입니다. 시간은 오디오 시작 기준 밀리초입니다. 예시는 [`examples/cues/greeting.yaml`](examples/cues/greeting.yaml)에 있습니다.
+
+설계 내용은 [`DESIGN.md`](DESIGN.md)를 참고하세요.
+
+## 테스트
+
+```sh
+go test ./...
+```

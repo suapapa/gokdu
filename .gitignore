@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+
+/guppet
+/bin/
+/dist/
+/work/
+
+*.mp3
+output.mp3
+
+.DS_Store
