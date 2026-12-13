@@ -4,6 +4,12 @@
 
 오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:9999`의 Ravatar gRPC로 명령을 보냅니다. SRT로 만든 녹화용 큐시트는 재생할 때 스피커를 끕니다.
 
+## 데모
+
+[나노바나나3로 딸깍 버튜버가 될 수 있다고? 해봤습니다.](https://youtube.com/shorts/IW1g0E1q7Zc?si=7ivSkEYowP8nGeMj)
+
+[![구펫 데모 영상](https://img.youtube.com/vi/IW1g0E1q7Zc/hqdefault.jpg)](https://youtube.com/shorts/IW1g0E1q7Zc?si=7ivSkEYowP8nGeMj)
+
 ## 준비
 
 - Go 1.27
