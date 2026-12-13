@@ -2,7 +2,7 @@
 
 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI입니다.
 
-오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:9999`의 Ravatar gRPC로 명령을 보냅니다.
+오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:9999`의 Ravatar gRPC로 명령을 보냅니다. SRT로 만든 녹화용 큐시트는 재생할 때 스피커를 끕니다.
 
 ## 준비
 
@@ -104,6 +104,39 @@ go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소�
 
 `speak` 옵션 `--voice`, `--speed`, `--instructions`는 `tts.sh`와 같은 뜻입니다. `--no-play`는 파일만 만들고 재생하지 않습니다.
 
+## 아바타 녹화
+
+`speak`나 `play`를 실행하면서 Ravatar 창을 녹화하려면 저장소 루트에서 다음을 사용합니다. Ravatar 창이 화면에 보여야 합니다.
+
+```sh
+python3 skills/record-avatar/scripts/record-avatar.py speak --text "안녕하세요"
+python3 skills/record-avatar/scripts/record-avatar.py play --cue work/speak/sheet.yaml
+```
+
+녹화기는 문장을 먼저 합성한 뒤 Ravatar 창만 녹화하고, 큐시트를 재생합니다. 결과 MP4에는 합성 음성이 들어갑니다. 기본 저장 위치는 `speak`의 출력 디렉터리, 또는 큐시트와 같은 디렉터리의 `avatar.mp4`입니다. `--out FILE`로 경로를 바꿀 수 있습니다. `speak`에 넘기는 `--text`, `--script`, `--out-dir`, `--voice`, `--speed`, `--instructions`, `--addr`는 그대로 전달됩니다.
+
+## SRT로 녹화용 큐시트 만들기
+
+SRT 자막과 이미 있는 음성 파일을 주면, 그 음성 길이만큼의 큐시트만 만듭니다. 음성은 합성하지 않습니다. 만든 시트는 아바타 화면을 직접 녹화할 때 재생합니다.
+
+`.env`에 `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다. 셋 중 하나라도 없으면 큐시트를 만들지 않습니다.
+
+```sh
+./bin/guppet plan --script talk.srt --audio take.wav -o talk.yaml
+./bin/guppet play --cue talk.yaml
+```
+
+- 자막의 시작과 끝 시각을 큐시트 타임라인으로 씁니다. 음성 파일의 0초가 SRT의 `00:00:00,000`과 같습니다.
+- 큐시트 길이는 음성 파일 전체 길이입니다.
+- 자막 본문은 대사로 읽고, 표정과 제스처, 시작 시각, 유지 시간은 LLM이 정합니다. 동작은 해당 자막의 시작보다 앞서거나 끝난 뒤로 이어질 수 있습니다.
+- 시작 시각이 음성 시작보다 앞이면 0으로 두고, 유지 시간이 음성 끝을 넘으면 끝에서 자릅니다. 시작 시각이 음성 길이보다 뒤면 그 큐는 넣지 않습니다.
+- `smile`은 눈을 감는 표정이라 말하는 동안 짧은 리액션으로 보내고, 유지 시간은 900ms를 넘기지 않습니다.
+- 제스처가 겹치면 나중에 시작한 동작이 이전 동작을 대체합니다. 제스처 길이는 시트에 `duration_ms`로 남습니다. 서버는 모션을 정해진 길이로 재생하고, 동작이 먼저 끝나면 대기 자세로 돌아갑니다.
+- 출력 경로가 `.json`이면 JSON, 그 밖에는 YAML로 저장합니다. 오디오 경로는 시트 디렉터리 기준 상대 경로로 적습니다.
+- SRT를 읽지 못하거나 자막 시각이 잘못되면 오류를 내고 큐시트를 쓰지 않습니다.
+
+녹화용 시트를 `play`로 재생하면 실행 직후 음성 0초부터 진행합니다. 스피커는 끄고, 시계는 재생 위치를 따릅니다. 립싱크는 기존 음성의 파형을 쓰며, 첫 자막 전과 마지막 자막 뒤는 입을 닫고 대기합니다. 캐릭터, 창 크기, 확대 비율은 바꾸지 않습니다. 화면 녹화는 재생이 시작된 뒤 직접 하면 됩니다.
+
 `LOG_LEVEL`이 `DEBUG`이면 진행 상태를 표준 오류로 출력합니다. 명령, 연출, 합성, 큐, 재생 단계가 보이며 키 값은 출력하지 않습니다.
 
 ```sh
@@ -122,13 +155,6 @@ LOG_LEVEL=DEBUG ./bin/guppet speak --script examples/demo.txt --no-play
 모션: `nod`, `tilt`, `hop`, `breeze`
 
 `[smile:900]`처럼 뒤에 밀리초를 붙이면 그 시간만 표정이 유지됩니다. 숫자를 생략한 `smile`은 900ms 리액션입니다. `[look:0.3,-0.1]`은 시선을 옮깁니다.
-
-SRT와 기존 음성을 주면 `plan`은 음성 길이만큼의 녹화용 큐시트만 만듭니다. 자막 시각은 음성 시작을 0으로 맞추고, 표정과 제스처의 시작 시각과 유지 시간은 LLM이 정합니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다. 만든 시트를 `play`로 재생하면 스피커는 꺼지고, 립싱크는 그 음성의 파형을 따릅니다. 화면 녹화는 재생이 시작된 뒤 직접 하면 됩니다.
-
-```sh
-./bin/guppet plan --script talk.srt --audio take.wav -o talk.yaml
-./bin/guppet play --cue talk.yaml
-```
 
 태그가 없는 문장은 키워드 규칙으로 표정과 모션을 고릅니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 모두 있으면 `speak`, `sheet`, `plan`이 문장 의미에 맞춰 `[smile:900]`, `[nod]` 같은 태그를 넣습니다. 이미 태그가 있는 대본은 그대로 둡니다. 붙인 대본만 보려면 `direct`를 사용합니다.
 
