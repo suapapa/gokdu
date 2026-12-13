@@ -24,6 +24,7 @@ guppet/
 ├── cmd/guppet/          # CLI: health, play, plan, speak
 ├── internal/cue/        # Cue sheet load, save, validate
 ├── internal/script/     # Direction tag parser
+├── internal/debuglog/   # DEBUG progress logs
 ├── internal/direct/     # LLM tags for plain scripts
 ├── internal/plan/       # Rule-based CuePlanner
 ├── internal/align/      # Silence regions and sentence timing

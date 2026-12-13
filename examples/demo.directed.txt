@@ -1,0 +1,6 @@
+[smile:900][nod]안녕하세요. [normal]오늘은 새로운 기능을 소개할게요.
+[surprised][tilt]잠깐, 이건 예상 밖인데요?
+[shy]미안해요. [normal]다시 천천히 설명할게요.
+[smile:900]고마워요. [nod]이제 이해가 됐어요.
+[surprised][tilt]정말요? [tilt]그럼 바로 시작해도 될까요?
+[sleepy]조금 졸리지만, [nod]마지막까지 함께할게요.

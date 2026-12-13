@@ -10,6 +10,7 @@ import (
 	"github.com/suapapa/guppet/internal/audio"
 	"github.com/suapapa/guppet/internal/avatar"
 	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/guppet/internal/debuglog"
 )
 
 const lateLimit = 80 * time.Millisecond
@@ -37,6 +38,7 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 		logw = io.Discard
 	}
 
+	debuglog.Debugf("sync start cues=%d lipsync=%s", len(sheet.Cues), sheet.Lipsync.Mode)
 	var lips avatar.LipStream
 	if sheet.Lipsync.Mode == cue.LipEnvelope {
 		var err error
@@ -44,6 +46,7 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 		if err != nil {
 			return fmt.Errorf("open lip stream: %w", err)
 		}
+		debuglog.Debugf("sync lip stream open")
 		defer lips.Close()
 	}
 	if sheet.Lipsync.Mode == cue.LipProcedural {
@@ -73,6 +76,7 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 					continue
 				}
 			}
+			debuglog.Debugf("sync cue at_ms=%d pos_ms=%d do=%s name=%s", ev.AtMS, pos.Milliseconds(), ev.Do, ev.Name)
 			if err := apply(ctx, r.Avatar, ev); err != nil {
 				return fmt.Errorf("cue at_ms=%d: %w", ev.AtMS, err)
 			}
@@ -100,6 +104,7 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 			return ctx.Err()
 		case <-clock.Done():
 			pos := clock.Position()
+			debuglog.Debugf("sync clock done pos_ms=%d", pos.Milliseconds())
 			if err := fireDue(pos, true); err != nil {
 				return err
 			}

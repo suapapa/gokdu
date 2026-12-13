@@ -12,6 +12,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/suapapa/guppet/internal/debuglog"
 )
 
 const (
@@ -105,6 +107,7 @@ func (c *Client) Synthesize(ctx context.Context, opts Options) (string, error) {
 	if url == "" {
 		url = DefaultURL
 	}
+	debuglog.Debugf("tts post %s voice=%s speed=%g chars=%d", url, opts.Voice, opts.Speed, len([]rune(opts.Input)))
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return "", err
@@ -126,6 +129,7 @@ func (c *Client) Synthesize(ctx context.Context, opts Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	debuglog.Debugf("tts response status=%s bytes=%d", resp.Status, len(audio))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("speech request failed: %s: %s", resp.Status, bytes.TrimSpace(audio))
 	}

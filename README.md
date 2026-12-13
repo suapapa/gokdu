@@ -103,6 +103,12 @@ go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소�
 
 `speak` 옵션 `--voice`, `--speed`, `--instructions`는 `tts.sh`와 같은 뜻입니다. `--no-play`는 파일만 만들고 재생하지 않습니다.
 
+`LOG_LEVEL`이 `DEBUG`이면 진행 상태를 표준 오류로 출력합니다. 명령, 연출, 합성, 큐, 재생 단계가 보이며 키 값은 출력하지 않습니다.
+
+```sh
+LOG_LEVEL=DEBUG ./bin/guppet speak --script examples/demo.txt --no-play
+```
+
 ## 대본 태그
 
 ```text

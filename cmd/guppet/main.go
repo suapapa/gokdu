@@ -13,6 +13,7 @@ import (
 	"github.com/suapapa/guppet/internal/audio"
 	"github.com/suapapa/guppet/internal/avatar"
 	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/guppet/internal/debuglog"
 	"github.com/suapapa/guppet/internal/direct"
 	"github.com/suapapa/guppet/internal/envfile"
 	"github.com/suapapa/guppet/internal/plan"
@@ -31,6 +32,9 @@ func main() {
 func run(args []string) error {
 	if err := envfile.Load(".env"); err != nil {
 		return err
+	}
+	if len(args) > 0 {
+		debuglog.Debugf("command %s", args[0])
 	}
 	if len(args) == 0 {
 		return fmt.Errorf("usage: guppet <health|play|plan|sheet|speak|direct> [flags]")
@@ -73,6 +77,7 @@ func cmdHealth(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	debuglog.Debugf("health dial %s", *addr)
 	client, err := avatar.Dial(ctx, *addr)
 	if err != nil {
 		return err
@@ -82,6 +87,7 @@ func cmdHealth(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	debuglog.Debugf("health status=%s version=%s character=%s headless=%v", info.Status, info.Version, info.Character, info.Headless)
 	fmt.Printf("status=%s version=%s character=%s headless=%v addr=%s\n", info.Status, info.Version, info.Character, info.Headless, *addr)
 	return nil
 }
@@ -102,20 +108,24 @@ func cmdPlay(ctx context.Context, args []string) error {
 }
 
 func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) error {
+	debuglog.Debugf("play load cue %s", cuePath)
 	sheet, err := cue.Load(cuePath)
 	if err != nil {
 		return err
 	}
 	audioPath := cue.ResolveAudio(cuePath, sheet.Audio.Path)
+	debuglog.Debugf("play decode %s", audioPath)
 	pcm, err := audio.DecodeFile(audioPath)
 	if err != nil {
 		return err
 	}
 	sheet.Audio.DurationMS = pcm.Duration().Milliseconds()
+	debuglog.Debugf("play audio duration_ms=%d samples=%d rate=%d channels=%d cues=%d", sheet.Audio.DurationMS, len(pcm.Samples), pcm.SampleRate, pcm.Channels, len(sheet.Cues))
 	if err := cue.Validate(sheet); err != nil {
 		return err
 	}
 	if dry {
+		debuglog.Debugf("play dry-run")
 		sync.DryRun(os.Stdout, sheet)
 		return nil
 	}
@@ -125,6 +135,7 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	if addr == "" {
 		addr = defaultAddr()
 	}
+	debuglog.Debugf("play dial %s", addr)
 	client, err := avatar.Dial(ctx, addr)
 	if err != nil {
 		return err
@@ -133,6 +144,7 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	if err := client.Health(ctx); err != nil {
 		return fmt.Errorf("ravartar health: %w", err)
 	}
+	debuglog.Debugf("play health ok")
 	player, err := audio.NewPlayer(pcm)
 	if err != nil {
 		return err
@@ -141,6 +153,7 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	if err := player.Play(); err != nil {
 		return err
 	}
+	debuglog.Debugf("play speaker started")
 	runner := &sync.Runner{Avatar: client, PCM: pcm}
 	errCh := make(chan error, 1)
 	go func() {
@@ -149,8 +162,12 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	if err := player.Wait(ctx); err != nil {
 		return err
 	}
+	debuglog.Debugf("play speaker finished")
 	select {
 	case err := <-errCh:
+		if err == nil {
+			debuglog.Debugf("play cues finished")
+		}
 		return err
 	case <-time.After(2 * time.Second):
 		return fmt.Errorf("cue runner did not finish")
@@ -179,6 +196,7 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 	if err != nil {
 		return err
 	}
+	debuglog.Debugf("plan script %s audio %s", scriptPath, audioPath)
 	directed, err := directScript(ctx, string(src))
 	if err != nil {
 		return err
@@ -206,6 +224,10 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 		return err
 	}
 	sheet.Avatar.Character = ""
+	debuglog.Debugf("plan wrote %s cues=%d duration_ms=%d", out, len(sheet.Cues), sheet.Audio.DurationMS)
+	for _, ev := range sheet.Cues {
+		debuglog.Debugf("plan cue at_ms=%d do=%s name=%s", ev.AtMS, ev.Do, ev.Name)
+	}
 	return cue.Save(out, sheet)
 }
 
@@ -251,6 +273,7 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 			return "", err
 		}
 	}
+	debuglog.Debugf("speak input %q", string(src))
 	directed, err := directScript(ctx, string(src))
 	if err != nil {
 		return "", err
@@ -260,6 +283,7 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 	if err != nil {
 		return "", err
 	}
+	debuglog.Debugf("speak spoken %q voice=%s speed=%g out=%s", spoken, voice, speed, outDir)
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return "", err
 	}
@@ -268,6 +292,7 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 		return "", err
 	}
 	mp3Path := filepath.Join(outDir, "speech.mp3")
+	debuglog.Debugf("tts synthesize start")
 	if _, err := client.Synthesize(ctx, tts.Options{
 		Input:        spoken,
 		Voice:        voice,
@@ -277,6 +302,7 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 	}); err != nil {
 		return "", err
 	}
+	debuglog.Debugf("tts wrote %s", mp3Path)
 	cuePath := filepath.Join(outDir, "sheet.yaml")
 	scriptCopy := filepath.Join(outDir, "script.txt")
 	if err := os.WriteFile(scriptCopy, src, 0o644); err != nil {
@@ -289,10 +315,12 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 }
 
 func directScript(ctx context.Context, src string) (string, error) {
+	debuglog.Debugf("direct apply start")
 	out, changed, err := direct.Apply(ctx, src)
 	if err != nil {
 		return "", err
 	}
+	debuglog.Debugf("direct apply changed=%v", changed)
 	if changed {
 		fmt.Fprintf(os.Stderr, "directed script:\n%s\n", out)
 	}
@@ -339,6 +367,7 @@ func cmdDirect(ctx context.Context, args []string) error {
 			break
 		}
 	}
+	debuglog.Debugf("direct input %q tagged=%v", src, hasTag)
 	directed := src
 	if !hasTag {
 		if !direct.Configured() {
@@ -352,6 +381,7 @@ func cmdDirect(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		debuglog.Debugf("direct result %q", directed)
 	}
 	if *out == "" {
 		fmt.Println(directed)
@@ -382,7 +412,9 @@ func cmdSpeak(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("wrote %s\n", cuePath)
 	if *noPlay {
+		debuglog.Debugf("speak skip playback")
 		return nil
 	}
+	debuglog.Debugf("speak play %s", cuePath)
 	return playSheet(ctx, cuePath, *addr, false, true)
 }

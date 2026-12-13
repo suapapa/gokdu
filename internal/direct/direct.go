@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/suapapa/guppet/internal/debuglog"
 	"github.com/suapapa/guppet/internal/script"
 )
 
@@ -101,6 +102,7 @@ func Apply(ctx context.Context, src string) (string, bool, error) {
 		return "", false, err
 	}
 	if tagged {
+		debuglog.Debugf("direct skip: script already has tags")
 		return src, false, nil
 	}
 	ready, partial := configState()
@@ -108,8 +110,10 @@ func Apply(ctx context.Context, src string) (string, bool, error) {
 		return "", false, missingConfig()
 	}
 	if !ready {
+		debuglog.Debugf("direct skip: OPENAI_ENDPOINT, OPENAI_APIKEY, or OPENAI_MODEL is empty")
 		return src, false, nil
 	}
+	debuglog.Debugf("direct request model=%s", strings.TrimSpace(os.Getenv("OPENAI_MODEL")))
 	client, err := NewFromEnv()
 	if err != nil {
 		return "", false, err
@@ -136,6 +140,7 @@ func (c *Client) Annotate(ctx context.Context, src string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	debuglog.Debugf("direct post %s model=%s", endpoint, c.Model)
 	body, err := json.Marshal(chatRequest{
 		Model: c.Model,
 		Messages: []chatMessage{
@@ -166,6 +171,7 @@ func (c *Client) Annotate(ctx context.Context, src string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	debuglog.Debugf("direct response status=%s bytes=%d", resp.Status, len(raw))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", fmt.Errorf("direction request failed: %s: %s", resp.Status, bytes.TrimSpace(raw))
 	}
@@ -173,7 +179,12 @@ func (c *Client) Annotate(ctx context.Context, src string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return accept(src, text)
+	out, err := accept(src, text)
+	if err != nil {
+		return "", err
+	}
+	debuglog.Debugf("direct accepted %q", out)
+	return out, nil
 }
 
 func chatURL(endpoint string) (string, error) {

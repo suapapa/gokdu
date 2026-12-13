@@ -12,6 +12,7 @@ import (
 	"github.com/suapapa/guppet/internal/align"
 	"github.com/suapapa/guppet/internal/audio"
 	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/guppet/internal/debuglog"
 	"github.com/suapapa/guppet/internal/script"
 )
 
@@ -43,6 +44,10 @@ func (Rules) Plan(ctx context.Context, in Input) (cue.Sheet, error) {
 	}
 	if len(doc.Sentences) == 0 {
 		return cue.Sheet{}, fmt.Errorf("script has no spoken sentences")
+	}
+	debuglog.Debugf("plan sentences=%d spoken=%q", len(doc.Sentences), doc.Spoken)
+	for i, sentence := range doc.Sentences {
+		debuglog.Debugf("plan sentence %d text=%q tags=%d", i, sentence.Text, len(sentence.Tags))
 	}
 	duration := in.PCM.Duration()
 	weights := make([]int, len(doc.Sentences))
