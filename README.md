@@ -87,6 +87,7 @@ go run ./cmd/guppet play --cue examples/cues/greeting.yaml
 go run ./cmd/guppet play --cue FILE --dry-run
 go run ./cmd/guppet sheet --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
 go run ./cmd/guppet plan --script line.txt --audio take.wav -o sheet.yaml
+go run ./cmd/guppet plan --script talk.srt --audio take.wav -o sheet.yaml
 go run ./cmd/guppet speak --script line.txt --out-dir takes/demo
 go run ./cmd/guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
 go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소개할게요."
@@ -95,8 +96,8 @@ go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소�
 | 명령 | 하는 일 |
 | --- | --- |
 | `health` | Ravatar 상태와 캐릭터를 출력합니다 |
-| `play` | 큐시트와 오디오를 재생하며 표정, 모션, 립싱크를 보냅니다. 캐릭터와 크기는 바꾸지 않습니다 |
-| `plan` | 대본 태그와 오디오 길이로 큐시트를 만듭니다 |
+| `play` | 큐시트와 오디오를 재생하며 표정, 모션, 립싱크를 보냅니다. 캐릭터와 크기는 바꾸지 않습니다. 녹화용 시트는 스피커를 끄고 재생합니다 |
+| `plan` | 대본 태그와 오디오 길이로 큐시트를 만듭니다. `.srt` 대본은 자막 시각과 기존 음성으로 녹화용 큐시트를 만듭니다 |
 | `sheet` | 문장이나 대본으로 큐시트만 만듭니다. `--out-dir`이 없으면 임시 디렉터리에 저장하고 경로를 출력합니다 |
 | `speak` | 태그를 뺀 대본을 `clone:Jia-1` 목소리로 합성하고, 큐시트를 만든 뒤 재생합니다 |
 | `direct` | 태그 없는 문장에 표정과 모션 태그를 붙여 출력합니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다 |
@@ -121,6 +122,13 @@ LOG_LEVEL=DEBUG ./bin/guppet speak --script examples/demo.txt --no-play
 모션: `nod`, `tilt`, `hop`, `breeze`
 
 `[smile:900]`처럼 뒤에 밀리초를 붙이면 그 시간만 표정이 유지됩니다. 숫자를 생략한 `smile`은 900ms 리액션입니다. `[look:0.3,-0.1]`은 시선을 옮깁니다.
+
+SRT와 기존 음성을 주면 `plan`은 음성 길이만큼의 녹화용 큐시트만 만듭니다. 자막 시각은 음성 시작을 0으로 맞추고, 표정과 제스처의 시작 시각과 유지 시간은 LLM이 정합니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다. 만든 시트를 `play`로 재생하면 스피커는 꺼지고, 립싱크는 그 음성의 파형을 따릅니다. 화면 녹화는 재생이 시작된 뒤 직접 하면 됩니다.
+
+```sh
+./bin/guppet plan --script talk.srt --audio take.wav -o talk.yaml
+./bin/guppet play --cue talk.yaml
+```
 
 태그가 없는 문장은 키워드 규칙으로 표정과 모션을 고릅니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 모두 있으면 `speak`, `sheet`, `plan`이 문장 의미에 맞춰 `[smile:900]`, `[nod]` 같은 태그를 넣습니다. 이미 태그가 있는 대본은 그대로 둡니다. 붙인 대본만 보려면 `direct`를 사용합니다.
 

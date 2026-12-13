@@ -82,6 +82,15 @@ func contextFor(rate, channels int) (*oto.Context, error) {
 
 // Play starts speaker output.
 func (p *Player) Play() error {
+	return p.play(false)
+}
+
+// PlayMuted renders the same samples at zero volume so the clock still follows playback.
+func (p *Player) PlayMuted() error {
+	return p.play(true)
+}
+
+func (p *Player) play(muted bool) error {
 	ctx, err := contextFor(p.out.SampleRate, p.out.Channels)
 	if err != nil {
 		return err
@@ -93,6 +102,9 @@ func (p *Player) Play() error {
 	}
 	p.player = ctx.NewPlayer(p.reader)
 	p.reader.player.Store(p.player)
+	if muted {
+		p.player.SetVolume(0)
+	}
 	p.player.Play()
 	go p.wait()
 	return nil

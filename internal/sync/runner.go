@@ -93,6 +93,9 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 		}
 		lastLip = pos
 		open := audio.MouthOpen(r.PCM.RMS(pos, interval), gain)
+		if sheet.Record && !inSpeech(sheet.Speech, pos) {
+			open = 0
+		}
 		return lips.Send(open, &form, sheet.Lipsync.TTLMS)
 	}
 
@@ -127,6 +130,16 @@ func (r *Runner) Run(ctx context.Context, sheet cue.Sheet, clock audio.Clock, op
 			}
 		}
 	}
+}
+
+func inSpeech(spans []cue.Span, pos time.Duration) bool {
+	ms := pos.Milliseconds()
+	for _, span := range spans {
+		if ms >= span.StartMS && ms < span.EndMS {
+			return true
+		}
+	}
+	return false
 }
 
 func apply(ctx context.Context, av avatar.Client, ev cue.Event) error {

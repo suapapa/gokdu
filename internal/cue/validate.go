@@ -44,6 +44,14 @@ func Validate(sheet Sheet) error {
 	if f := sheet.Lipsync.FormValue(); math.IsNaN(f) || math.IsInf(f, 0) || f < -1 || f > 1 {
 		return fmt.Errorf("lipsync.form must be between -1 and 1")
 	}
+	for i, span := range sheet.Speech {
+		if span.StartMS < 0 || span.EndMS <= span.StartMS {
+			return fmt.Errorf("speech[%d] needs start_ms >= 0 and end_ms after start_ms", i)
+		}
+		if sheet.Audio.DurationMS > 0 && span.EndMS > sheet.Audio.DurationMS {
+			return fmt.Errorf("speech[%d] ends after audio duration %d", i, sheet.Audio.DurationMS)
+		}
+	}
 	for i, ev := range sheet.Cues {
 		if err := validateEvent(ev, sheet.Audio.DurationMS); err != nil {
 			return fmt.Errorf("cues[%d]: %w", i, err)

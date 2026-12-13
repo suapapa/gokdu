@@ -150,7 +150,11 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 		return err
 	}
 	defer player.Close()
-	if err := player.Play(); err != nil {
+	start := player.Play
+	if sheet.Record {
+		start = player.PlayMuted
+	}
+	if err := start(); err != nil {
 		return err
 	}
 	debuglog.Debugf("play speaker started")
@@ -188,7 +192,50 @@ func cmdPlan(ctx context.Context, args []string) error {
 	if *scriptPath == "" || *audioPath == "" || *out == "" {
 		return fmt.Errorf("plan requires --script, --audio, and -o")
 	}
+	if strings.EqualFold(filepath.Ext(*scriptPath), ".srt") {
+		return writeSRTPlan(ctx, *scriptPath, *audioPath, *out, *addr)
+	}
 	return writePlan(ctx, *scriptPath, *audioPath, *out, *addr)
+}
+
+func writeSRTPlan(ctx context.Context, scriptPath, audioPath, out, addr string) error {
+	src, err := os.ReadFile(scriptPath)
+	if err != nil {
+		return err
+	}
+	if !direct.Configured() {
+		return fmt.Errorf("srt planning requires OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL")
+	}
+	client, err := direct.NewFromEnv()
+	if err != nil {
+		return err
+	}
+	pcm, err := audio.DecodeFile(audioPath)
+	if err != nil {
+		return err
+	}
+	rel := audioPath
+	if absAudio, err1 := filepath.Abs(audioPath); err1 == nil {
+		if absOut, err2 := filepath.Abs(out); err2 == nil {
+			if r, err3 := filepath.Rel(filepath.Dir(absOut), absAudio); err3 == nil {
+				rel = r
+			}
+		}
+	}
+	sheet, err := plan.FromSRT(ctx, plan.SRTInput{
+		ID:        strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+		Source:    string(src),
+		AudioPath: rel,
+		PCM:       pcm,
+		Addr:      addr,
+		Director:  client,
+	})
+	if err != nil {
+		return err
+	}
+	sheet.Avatar.Character = ""
+	debuglog.Debugf("plan srt wrote %s cues=%d duration_ms=%d", out, len(sheet.Cues), sheet.Audio.DurationMS)
+	return cue.Save(out, sheet)
 }
 
 func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) error {

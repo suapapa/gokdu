@@ -22,6 +22,7 @@ type fakeAvatar struct {
 	calls []call
 	clock *fakeClock
 	lips  int
+	opens []float64
 }
 
 func (f *fakeAvatar) Health(context.Context) error { return nil }
@@ -47,9 +48,10 @@ func (f *fakeAvatar) Close() error                { return nil }
 
 type fakeLips struct{ f *fakeAvatar }
 
-func (l fakeLips) Send(float64, *float64, uint64) error {
+func (l fakeLips) Send(open float64, _ *float64, _ uint64) error {
 	l.f.mu.Lock()
 	l.f.lips++
+	l.f.opens = append(l.f.opens, open)
 	l.f.mu.Unlock()
 	return nil
 }
@@ -123,5 +125,58 @@ func TestRunnerFiresCuesOnClock(t *testing.T) {
 	}
 	if av.lips == 0 {
 		t.Fatal("expected lip frames")
+	}
+}
+
+func TestRecordingSheetClosesMouthOutsideSpeech(t *testing.T) {
+	clock := &fakeClock{done: make(chan struct{})}
+	av := &fakeAvatar{clock: clock}
+	sheet := cue.Sheet{
+		Version: 1,
+		Audio:   cue.Audio{Path: "a.wav", DurationMS: 300},
+		Lipsync: cue.Lipsync{Mode: cue.LipEnvelope, IntervalMS: 30, TTLMS: 150},
+		Record:  true,
+		Speech:  []cue.Span{{StartMS: 80, EndMS: 160}},
+		Cues:    []cue.Event{{AtMS: 0, Do: "expression", Name: "normal"}},
+	}
+	pcm := audio.PCM{SampleRate: 16000, Channels: 1, Samples: make([]int16, 4800)}
+	for i := range pcm.Samples {
+		pcm.Samples[i] = 6000
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- (&Runner{Avatar: av, PCM: pcm}).Run(context.Background(), sheet, clock, Options{})
+	}()
+	time.Sleep(20 * time.Millisecond)
+	clock.set(20 * time.Millisecond)
+	time.Sleep(40 * time.Millisecond)
+	clock.set(100 * time.Millisecond)
+	time.Sleep(40 * time.Millisecond)
+	clock.set(200 * time.Millisecond)
+	time.Sleep(40 * time.Millisecond)
+	close(clock.done)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("runner timeout")
+	}
+	av.mu.Lock()
+	defer av.mu.Unlock()
+	if len(av.opens) == 0 {
+		t.Fatal("expected lip frames")
+	}
+	var sawOpen, sawClosed bool
+	for _, open := range av.opens {
+		if open > 0 {
+			sawOpen = true
+		} else {
+			sawClosed = true
+		}
+	}
+	if !sawOpen || !sawClosed {
+		t.Fatalf("opens = %v", av.opens)
 	}
 }

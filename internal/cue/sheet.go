@@ -30,7 +30,15 @@ type Sheet struct {
 	Avatar     Avatar  `json:"avatar,omitempty" yaml:"avatar,omitempty"`
 	Lipsync    Lipsync `json:"lipsync,omitempty" yaml:"lipsync,omitempty"`
 	LatePolicy string  `json:"late_policy,omitempty" yaml:"late_policy,omitempty"`
+	Record     bool    `json:"record,omitempty" yaml:"record,omitempty"`
+	Speech     []Span  `json:"speech,omitempty" yaml:"speech,omitempty"`
 	Cues       []Event `json:"cues" yaml:"cues"`
+}
+
+// Span is a subtitle interval on the audio timeline.
+type Span struct {
+	StartMS int64 `json:"start_ms" yaml:"start_ms"`
+	EndMS   int64 `json:"end_ms" yaml:"end_ms"`
 }
 
 // Audio points at the file played with the sheet.
