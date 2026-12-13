@@ -13,6 +13,7 @@ import (
 	"github.com/suapapa/guppet/internal/audio"
 	"github.com/suapapa/guppet/internal/avatar"
 	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/guppet/internal/direct"
 	"github.com/suapapa/guppet/internal/envfile"
 	"github.com/suapapa/guppet/internal/plan"
 	"github.com/suapapa/guppet/internal/script"
@@ -32,7 +33,7 @@ func run(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("usage: guppet <health|play|plan|speak> [flags]")
+		return fmt.Errorf("usage: guppet <health|play|plan|sheet|speak|direct> [flags]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -43,10 +44,14 @@ func run(args []string) error {
 		return cmdPlay(ctx, args[1:])
 	case "plan":
 		return cmdPlan(ctx, args[1:])
+	case "sheet":
+		return cmdSheet(ctx, args[1:])
 	case "speak":
 		return cmdSpeak(ctx, args[1:])
+	case "direct":
+		return cmdDirect(ctx, args[1:])
 	case "-h", "--help", "help":
-		fmt.Println("usage: guppet <health|play|plan|speak> [flags]")
+		fmt.Println("usage: guppet <health|play|plan|sheet|speak|direct> [flags]")
 		return nil
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
@@ -128,11 +133,6 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	if err := client.Health(ctx); err != nil {
 		return fmt.Errorf("ravartar health: %w", err)
 	}
-	if sheet.Avatar.Character != "" {
-		if err := client.SwitchCharacter(ctx, sheet.Avatar.Character); err != nil {
-			return err
-		}
-	}
 	player, err := audio.NewPlayer(pcm)
 	if err != nil {
 		return err
@@ -179,6 +179,10 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 	if err != nil {
 		return err
 	}
+	directed, err := directScript(ctx, string(src))
+	if err != nil {
+		return err
+	}
 	pcm, err := audio.DecodeFile(audioPath)
 	if err != nil {
 		return err
@@ -193,7 +197,7 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 	}
 	sheet, err := plan.Rules{}.Plan(ctx, plan.Input{
 		ID:        strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
-		Script:    string(src),
+		Script:    directed,
 		AudioPath: rel,
 		PCM:       pcm,
 		Addr:      addr,
@@ -201,13 +205,166 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 	if err != nil {
 		return err
 	}
+	sheet.Avatar.Character = ""
 	return cue.Save(out, sheet)
+}
+
+func cmdSheet(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("sheet", flag.ContinueOnError)
+	scriptPath := fs.String("script", "", "script path")
+	text := fs.String("text", "", "script text")
+	outDir := fs.String("out-dir", "", "output directory; empty creates a temporary directory")
+	voice := fs.String("voice", tts.DefaultVoice, "TTS voice")
+	speed := fs.Float64("speed", tts.DefaultSpeed, "TTS speed")
+	instructions := fs.String("instructions", "", "TTS style instructions")
+	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address stored in the sheet")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	dir := *outDir
+	if dir == "" {
+		tmp, err := os.MkdirTemp("", "guppet-sheet-*")
+		if err != nil {
+			return err
+		}
+		dir = tmp
+	}
+	cuePath, err := writeSpokenSheet(ctx, *scriptPath, *text, dir, *voice, *speed, *instructions, *addr)
+	if err != nil {
+		return err
+	}
+	fmt.Println(cuePath)
+	return nil
+}
+
+func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice string, speed float64, instructions, addr string) (string, error) {
+	if (scriptPath == "") == (text == "") {
+		return "", fmt.Errorf("requires exactly one of --script or --text")
+	}
+	var src []byte
+	var err error
+	if text != "" {
+		src = []byte(text)
+	} else {
+		src, err = os.ReadFile(scriptPath)
+		if err != nil {
+			return "", err
+		}
+	}
+	directed, err := directScript(ctx, string(src))
+	if err != nil {
+		return "", err
+	}
+	src = []byte(directed)
+	spoken, err := script.SpokenText(string(src))
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return "", err
+	}
+	client, err := tts.NewFromEnv()
+	if err != nil {
+		return "", err
+	}
+	mp3Path := filepath.Join(outDir, "speech.mp3")
+	if _, err := client.Synthesize(ctx, tts.Options{
+		Input:        spoken,
+		Voice:        voice,
+		Speed:        speed,
+		Instructions: instructions,
+		Output:       mp3Path,
+	}); err != nil {
+		return "", err
+	}
+	cuePath := filepath.Join(outDir, "sheet.yaml")
+	scriptCopy := filepath.Join(outDir, "script.txt")
+	if err := os.WriteFile(scriptCopy, src, 0o644); err != nil {
+		return "", err
+	}
+	if err := writePlan(ctx, scriptCopy, mp3Path, cuePath, addr); err != nil {
+		return "", err
+	}
+	return cuePath, nil
+}
+
+func directScript(ctx context.Context, src string) (string, error) {
+	out, changed, err := direct.Apply(ctx, src)
+	if err != nil {
+		return "", err
+	}
+	if changed {
+		fmt.Fprintf(os.Stderr, "directed script:\n%s\n", out)
+	}
+	return out, nil
+}
+
+func readScriptInput(scriptPath, text string) (string, error) {
+	if (scriptPath == "") == (text == "") {
+		return "", fmt.Errorf("requires exactly one of --script or --text")
+	}
+	if text != "" {
+		return text, nil
+	}
+	src, err := os.ReadFile(scriptPath)
+	if err != nil {
+		return "", err
+	}
+	return string(src), nil
+}
+
+func cmdDirect(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("direct", flag.ContinueOnError)
+	scriptPath := fs.String("script", "", "script path")
+	text := fs.String("text", "", "script text")
+	out := fs.String("o", "", "output path; empty writes the directed script to stdout")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	src, err := readScriptInput(*scriptPath, *text)
+	if err != nil {
+		if strings.Contains(err.Error(), "exactly one of --script or --text") {
+			return fmt.Errorf("direct requires exactly one of --script or --text")
+		}
+		return err
+	}
+	tagged, err := script.Parse(src)
+	if err != nil {
+		return err
+	}
+	hasTag := false
+	for _, sentence := range tagged.Sentences {
+		if len(sentence.Tags) > 0 {
+			hasTag = true
+			break
+		}
+	}
+	directed := src
+	if !hasTag {
+		if !direct.Configured() {
+			return fmt.Errorf("direct requires OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL")
+		}
+		client, err := direct.NewFromEnv()
+		if err != nil {
+			return err
+		}
+		directed, err = client.Annotate(ctx, src)
+		if err != nil {
+			return err
+		}
+	}
+	if *out == "" {
+		fmt.Println(directed)
+		return nil
+	}
+	return os.WriteFile(*out, []byte(directed+"\n"), 0o644)
 }
 
 func cmdSpeak(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("speak", flag.ContinueOnError)
 	scriptPath := fs.String("script", "", "script path")
-	outDir := fs.String("out-dir", "", "output directory")
+	text := fs.String("text", "", "script text")
+	outDir := fs.String("out-dir", "work/speak", "output directory")
 	voice := fs.String("voice", tts.DefaultVoice, "TTS voice")
 	speed := fs.Float64("speed", tts.DefaultSpeed, "TTS speed")
 	instructions := fs.String("instructions", "", "TTS style instructions")
@@ -216,43 +373,14 @@ func cmdSpeak(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *scriptPath == "" || *outDir == "" {
-		return fmt.Errorf("speak requires --script and --out-dir")
-	}
-	src, err := os.ReadFile(*scriptPath)
+	cuePath, err := writeSpokenSheet(ctx, *scriptPath, *text, *outDir, *voice, *speed, *instructions, *addr)
 	if err != nil {
+		if strings.Contains(err.Error(), "exactly one of --script or --text") {
+			return fmt.Errorf("speak requires exactly one of --script or --text")
+		}
 		return err
 	}
-	spoken, err := script.SpokenText(string(src))
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(*outDir, 0o755); err != nil {
-		return err
-	}
-	client, err := tts.NewFromEnv()
-	if err != nil {
-		return err
-	}
-	mp3Path := filepath.Join(*outDir, "speech.mp3")
-	if _, err := client.Synthesize(ctx, tts.Options{
-		Input:        spoken,
-		Voice:        *voice,
-		Speed:        *speed,
-		Instructions: *instructions,
-		Output:       mp3Path,
-	}); err != nil {
-		return err
-	}
-	cuePath := filepath.Join(*outDir, "sheet.yaml")
-	scriptCopy := filepath.Join(*outDir, "script.txt")
-	if err := os.WriteFile(scriptCopy, src, 0o644); err != nil {
-		return err
-	}
-	if err := writePlan(ctx, scriptCopy, mp3Path, cuePath, *addr); err != nil {
-		return err
-	}
-	fmt.Printf("wrote %s and %s\n", mp3Path, cuePath)
+	fmt.Printf("wrote %s\n", cuePath)
 	if *noPlay {
 		return nil
 	}

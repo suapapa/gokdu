@@ -11,3 +11,6 @@
 output.mp3
 
 .DS_Store
+
+_showcase/
+*.guppet

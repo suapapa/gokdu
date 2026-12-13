@@ -46,6 +46,31 @@ func TestRulesPlanPlacesTags(t *testing.T) {
 	}
 }
 
+func TestRulesPlanGreetsAndNods(t *testing.T) {
+	sheet, err := Rules{}.Plan(context.Background(), Input{
+		ID:        "hello",
+		Script:    "안녕하세요 오늘은 새로운 기능을 소개할게요",
+		AudioPath: "take.wav",
+		PCM:       tonePCM(16000, 3*16000),
+		Addr:      cue.DefaultAddr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var smile, nod bool
+	for _, ev := range sheet.Cues {
+		if ev.Name == "smile" {
+			smile = true
+		}
+		if ev.Name == "nod" {
+			nod = true
+		}
+	}
+	if !smile || !nod {
+		t.Fatalf("cues = %+v", sheet.Cues)
+	}
+}
+
 func tonePCM(rate, frames int) audio.PCM {
 	samples := make([]int16, frames)
 	for i := range samples {

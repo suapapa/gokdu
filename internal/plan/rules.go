@@ -58,7 +58,7 @@ func (Rules) Plan(ctx context.Context, in Input) (cue.Sheet, error) {
 			Path:       in.AudioPath,
 			DurationMS: duration.Milliseconds(),
 		},
-		Avatar: cue.Avatar{Addr: in.Addr, Character: "go-gopher"},
+		Avatar: cue.Avatar{Addr: in.Addr},
 		Lipsync: cue.Lipsync{
 			Mode:       cue.LipEnvelope,
 			IntervalMS: 30,
@@ -94,6 +94,18 @@ func (Rules) Plan(ctx context.Context, in Input) (cue.Sheet, error) {
 			}
 			if ev.Do == "expression" {
 				hasExpression = true
+			}
+		}
+		if !hasExpression {
+			if cueEvent, ok := expressionFor(sentence.Text, span); ok {
+				sheet.Cues = append(sheet.Cues, cueEvent)
+			}
+		}
+		if !hasMotion {
+			if cueEvent, ok := motionFor(sentence.Text, span); ok {
+				sheet.Cues = append(sheet.Cues, cueEvent)
+				hasMotion = true
+				lastMotion = time.Duration(cueEvent.AtMS) * time.Millisecond
 			}
 		}
 		if !hasMotion {
@@ -205,6 +217,44 @@ func parseLook(arg string) (float64, float64, error) {
 		return 0, 0, fmt.Errorf("tag [look:%s] needs numeric nx,ny", arg)
 	}
 	return nx, ny, nil
+}
+
+func expressionFor(text string, span align.Region) (cue.Event, bool) {
+	name := ""
+	switch {
+	case containsAny(text, "안녕", "반갑", "고마", "감사"):
+		name = "smile"
+	case containsAny(text, "미안", "죄송"):
+		name = "shy"
+	case containsAny(text, "화나", "짜증"):
+		name = "angry"
+	}
+	if name == "" {
+		return cue.Event{}, false
+	}
+	at := span.Start + 120*time.Millisecond
+	if at > span.End {
+		at = span.Start
+	}
+	d := uint64(900)
+	return cue.Event{AtMS: at.Milliseconds(), Do: "expression", Name: name, DurationMS: &d, Note: "script"}, true
+}
+
+func motionFor(text string, span align.Region) (cue.Event, bool) {
+	if !containsAny(text, "소개", "설명") {
+		return cue.Event{}, false
+	}
+	at := span.Start + (span.End-span.Start)*6/10
+	return cue.Event{AtMS: at.Milliseconds(), Do: "motion", Name: "nod", Note: "script"}, true
+}
+
+func containsAny(text string, words ...string) bool {
+	for _, word := range words {
+		if strings.Contains(text, word) {
+			return true
+		}
+	}
+	return false
 }
 
 func endsQuestion(text string) bool {
