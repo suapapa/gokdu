@@ -33,6 +33,7 @@ guppet/
 ├── internal/avatar/     # gRPC wrapper
 ├── internal/sync/       # Cue scheduler
 ├── internal/envfile/    # .env loader
+├── pkg/ravatar/         # Public Ravatar control library
 └── examples/cues/       # Sample cue sheets
 ```
 

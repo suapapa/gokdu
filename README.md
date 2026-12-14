@@ -175,6 +175,33 @@ LOG_LEVEL=DEBUG ./bin/guppet speak --script examples/demo.txt --no-play
 
 설계 내용은 [`DESIGN.md`](DESIGN.md)를 참고하세요.
 
+## Go 라이브러리 (`pkg/ravatar`)
+
+다른 Go 애플리케이션에서 `github.com/suapapa/guppet/pkg/ravatar` 패키지를 사용하면 포인터 헬퍼나 protobuf 구조체를 직접 다루지 않고 Ravatar를 제어할 수 있습니다.
+
+```go
+av, err := ravatar.Dial(ctx, ravatar.DefaultAddr)
+if err != nil {
+	return err
+}
+defer av.Close()
+
+_ = av.SetExpression(ctx, ravatar.ExprNormal)
+_ = av.React(ctx, ravatar.ExprSmile, 900*time.Millisecond)
+_ = av.PlayMotion(ctx, ravatar.MotionNod)
+_ = av.LookAt(ctx, 0.3, -0.1)
+_ = av.SetZoom(ctx, 1.3)
+
+lips, err := av.OpenLipStream(ctx, ravatar.WithLipForm(0.15))
+if err == nil {
+	_ = lips.Send(0.75)
+	_ = lips.CloseMouth()
+	_ = lips.Close()
+}
+```
+
+기본적으로 `RAVARTAR_API_TOKEN` 또는 `RAVATAR_API_TOKEN` 환경 변수가 있으면 Bearer 토큰으로 전송하며, `ravatar.WithToken(...)` 옵션으로 직접 지정할 수도 있습니다.
+
 ## 테스트
 
 ```sh
