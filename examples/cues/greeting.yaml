@@ -4,7 +4,7 @@ audio:
   path: greeting.wav
   duration_ms: 1200
 avatar:
-  addr: 127.0.0.1:9999
+  addr: 127.0.0.1:7781
 lipsync:
   mode: envelope
   interval_ms: 30

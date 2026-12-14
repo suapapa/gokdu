@@ -142,7 +142,7 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	}
 	defer client.Close()
 	if err := client.Health(ctx); err != nil {
-		return fmt.Errorf("ravartar health: %w", err)
+		return fmt.Errorf("ravatar health: %w", err)
 	}
 	debuglog.Debugf("play health ok")
 	player, err := audio.NewPlayer(pcm)

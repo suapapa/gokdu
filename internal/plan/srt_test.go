@@ -27,7 +27,7 @@ func TestFromSRTBuildsRecordingSheet(t *testing.T) {
 		Source:    "1\n00:00:00,500 --> 00:00:01,500\n안녕하세요.\n\n2\n00:00:02,000 --> 00:00:03,000\n소개합니다.\n",
 		AudioPath: "take.wav",
 		PCM:       audio.PCM{SampleRate: 1000, Channels: 1, Samples: make([]int16, 4000)},
-		Addr:      "127.0.0.1:9999",
+		Addr:      "127.0.0.1:7781",
 		Director: stubDirector{events: []cue.Event{
 			{AtMS: -20, Do: "expression", Name: "smile", DurationMS: &smile},
 			{AtMS: 200, Do: "motion", Name: "nod", DurationMS: &nod},

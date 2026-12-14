@@ -2,7 +2,7 @@
 
 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI입니다.
 
-오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:9999`의 Ravatar gRPC로 명령을 보냅니다. SRT로 만든 녹화용 큐시트는 재생할 때 스피커를 끕니다.
+오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:7781`의 Ravatar gRPC로 명령을 보냅니다. SRT로 만든 녹화용 큐시트는 재생할 때 스피커를 끕니다.
 
 ## 데모
 
@@ -13,7 +13,7 @@
 ## 준비
 
 - Go 1.27
-- gRPC로 떠 있는 Ravatar. 현재 기본 주소는 `127.0.0.1:9999`입니다.
+- gRPC로 떠 있는 Ravatar. 현재 기본 주소는 `127.0.0.1:7781`입니다.
 - 음성 합성에는 작업 디렉터리의 `.env`에 `TTS_API_KEY`가 필요합니다. `.env.example`을 복사해 값을 채우면 됩니다.
 - 태그 없는 문장에 표정과 모션을 붙이려면 `.env`에 `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`을 넣습니다. `OPENAI_ENDPOINT`는 OpenAI 호환 base URL입니다.
 
@@ -59,7 +59,7 @@ go install ./cmd/guppet
 
 ## 문장 하나를 바로 재생
 
-Ravatar가 `127.0.0.1:9999`에서 떠 있고, 저장소 루트에 `.env`가 있으면 아래처럼 실행합니다.
+Ravatar가 `127.0.0.1:7781`에서 떠 있고, 저장소 루트에 `.env`가 있으면 아래처럼 실행합니다.
 
 ```sh
 ./bin/guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
@@ -115,8 +115,8 @@ go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소�
 `speak`나 `play`를 실행하면서 Ravatar 창을 녹화하려면 저장소 루트에서 다음을 사용합니다. Ravatar 창이 화면에 보여야 합니다.
 
 ```sh
-python3 skills/record-avatar/scripts/record-avatar.py speak --text "안녕하세요"
-python3 skills/record-avatar/scripts/record-avatar.py play --cue work/speak/sheet.yaml
+python3 skills/record-ravatar/scripts/record-ravatar.py speak --text "안녕하세요"
+python3 skills/record-ravatar/scripts/record-ravatar.py play --cue work/speak/sheet.yaml
 ```
 
 녹화기는 문장을 먼저 합성한 뒤 Ravatar 창만 녹화하고, 큐시트를 재생합니다. 결과 MP4에는 합성 음성이 들어갑니다. 기본 저장 위치는 `speak`의 출력 디렉터리, 또는 큐시트와 같은 디렉터리의 `avatar.mp4`입니다. `--out FILE`로 경로를 바꿀 수 있습니다. `speak`에 넘기는 `--text`, `--script`, `--out-dir`, `--voice`, `--speed`, `--instructions`, `--addr`는 그대로 전달됩니다.

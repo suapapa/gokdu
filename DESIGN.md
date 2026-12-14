@@ -2,7 +2,7 @@
 
 guppet은 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI이다. 모듈 경로는 `github.com/suapapa/guppet`이다.
 
-이 문서는 구현 전에 고정한 설계이다. 아바타 제어는 REST를 쓰지 않고, `github.com/suapapa/ravartar/packages/go`의 gRPC 클라이언트만 사용한다.
+이 문서는 구현 전에 고정한 설계이다. 아바타 제어는 REST를 쓰지 않고, `github.com/suapapa/ravatar/packages/go`의 gRPC 클라이언트만 사용한다.
 
 ## 1. 확인한 실행 상태
 
@@ -10,20 +10,20 @@ guppet은 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크�
 
 | 항목 | 결과 |
 | --- | --- |
-| 프로세스 | PID 48222, 작업 디렉터리 `/Users/suapapa/ws_suapapa/ravartar` |
-| 실행 명령 | `./target/release/ravartar --no-api --grpc-bind 0.0.0.0:9999` |
+| 프로세스 | PID 48222, 작업 디렉터리 `/Users/suapapa/ws_suapapa/ravatar` |
+| 실행 명령 | `./target/release/ravatar --no-api --grpc-bind 0.0.0.0:9999` |
 | 수신 | `*:9999` |
 | `127.0.0.1:9999` | `packages/go`의 `Dial` 후 `Health`가 성공했다 |
 | Health | `status=ok`, `version=0.1.0`, `character=go-gopher`, `headless=false` |
 | State | `mode=follow`, `expr=normal`, `talking=false`, `live_talk_open=0`, 약 60 FPS |
 | REST `127.0.0.1:7780` | 연결되지 않는다. `--no-api`와 `--grpc-bind`를 함께 준 상태라 gRPC만 열려 있다 |
-| 패키지 기본 주소 | `ravartar.DefaultAddr`는 `127.0.0.1:7781`이다. 이번 실행 주소와 다르다 |
-| 설정 파일 | `~/Library/Application Support/io.ravartar.ravartar/config.json`의 `grpc_bind_addr`는 `127.0.0.1:7781`이다. 현재 프로세스는 CLI 플래그로 `0.0.0.0:9999`에 떠 있다 |
+| 패키지 기본 주소 | `ravatar.DefaultAddr`는 `127.0.0.1:7781`이다. 이번 실행 주소와 다르다 |
+| 설정 파일 | `~/Library/Application Support/io.ravatar.ravatar/config.json`의 `grpc_bind_addr`는 `127.0.0.1:7781`이다. 현재 프로세스는 CLI 플래그로 `0.0.0.0:9999`에 떠 있다 |
 | 인증 | 이 셸의 `RAVARTAR_API_TOKEN`은 비어 있고, `Health`와 `GetState`는 토큰 없이 성공했다 |
 
-`127.0.0.1:9999`로 접속하는 판단은 맞다. 서버는 모든 인터페이스의 9999번에 떠 있으므로 루프백 주소로도 닿는다. guppet의 기본 대상은 `127.0.0.1:9999`로 두고, 패키지 기본값 `127.0.0.1:7781`은 쓰지 않는다. 주소는 플래그와 환경 변수로 바꿀 수 있게 한다.
+guppet의 기본 대상은 `127.0.0.1:7781`이다. 이 주소는 `ravatar.DefaultAddr` 및 설정 파일의 `grpc_bind_addr`와 같다. 주소는 플래그와 환경 변수로 바꿀 수 있게 한다.
 
-`packages/go`는 `https://github.com/suapapa/ravartar`에 있고, 모듈 조회 시 `v0.0.0-20261213032634-c2611c2b71ff`가 확인된다. 구현 시 이 모듈을 의존성으로 추가한다. 로컬 개발에서 아직 배포되지 않은 클라이언트 변경을 써야 할 때만 `replace`를 검토한다.
+`packages/go`는 `https://github.com/suapapa/ravatar`에 있고, 모듈 조회 시 `v0.0.0-20261213032634-c2611c2b71ff`가 확인된다. 구현 시 이 모듈을 의존성으로 추가한다. 로컬 개발에서 아직 배포되지 않은 클라이언트 변경을 써야 할 때만 `replace`를 검토한다.
 
 ## 2. 확정 사항
 
@@ -34,15 +34,15 @@ guppet은 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크�
 
 ## 3. Ravatar gRPC 사용 범위
 
-클라이언트는 `github.com/suapapa/ravartar/packages/go`의 `ravartar.Client`를 감싼다. 생성 스텁을 직접 다시 만들지 않는다.
+클라이언트는 `github.com/suapapa/ravatar/packages/go`의 `ravatar.Client`를 감싼다. 생성 스텁을 직접 다시 만들지 않는다.
 
 연결:
 
 ```go
-client, err := ravartar.Dial(ctx, "127.0.0.1:9999")
+client, err := ravatar.Dial(ctx, "127.0.0.1:7781")
 ```
 
-토큰이 있으면 `ravartar.WithToken(os.Getenv("RAVARTAR_API_TOKEN"))`을 넘긴다. `Health`는 토큰 없이 호출할 수 있다.
+토큰이 있으면 `ravatar.WithToken(os.Getenv("RAVARTAR_API_TOKEN"))`을 넘긴다. `Health`는 토큰 없이 호출할 수 있다.
 
 연출에 쓰는 호출:
 
@@ -143,7 +143,7 @@ audio:
   path: takes/greeting-01.mp3
   duration_ms: 4200
 avatar:
-  addr: 127.0.0.1:9999
+  addr: 127.0.0.1:7781
   character: go-gopher
 lipsync:
   mode: envelope
@@ -207,8 +207,8 @@ TTS 결과는 MP3이므로 재생기는 MP3와 WAV를 모두 읽는다. 립싱�
 
 초기 명령:
 
-- `guppet health` — `127.0.0.1:9999`에 `Health`를 호출하고 캐릭터를 출력한다.
-- `guppet play --cue FILE` — 큐시트와 그 안의 오디오를 재생하며 명령을 보낸다. `--addr` 기본값은 `127.0.0.1:9999`, `--dry-run`은 호출 대신 예정 명령을 출력한다.
+- `guppet health` — `127.0.0.1:7781`에 `Health`를 호출하고 캐릭터를 출력한다.
+- `guppet play --cue FILE` — 큐시트와 그 안의 오디오를 재생하며 명령을 보낸다. `--addr` 기본값은 `127.0.0.1:7781`, `--dry-run`은 호출 대신 예정 명령을 출력한다.
 - `guppet plan --script FILE --audio FILE -o FILE` — 태그 기반 큐시트를 만든다.
 - `guppet speak --script FILE --out-dir DIR` — `clone:Jia-1`로 MP3를 만들고, 큐시트를 저장한 뒤 재생한다. `--voice`, `--speed`, `--instructions`는 `tts.sh`와 같은 뜻이다.
 
@@ -223,6 +223,6 @@ Phase 3은 `speak`이다. 태그를 제거한 문장을 TTS에 넘기고, 합성
 ## 10. 구현 시 주의
 
 - `Dial`에 주소를 비워 넘기면 `127.0.0.1:7781`로 간다. guppet은 항상 명시한 주소를 넘긴다.
-- 현재 서버는 `0.0.0.0:9999`에 바인드되어 있다. 클라이언트는 그래도 `127.0.0.1:9999`로 접속한다.
-- Ravatar를 다시 띄울 때도 gRPC가 9999에 있어야 기본 설정과 맞는다. `--no-api`만 주고 `--grpc-bind`를 빼면 gRPC도 꺼진다.
+- 기본 접속 주소는 `127.0.0.1:7781`이다.
+- Ravatar를 다시 띄울 때도 gRPC가 7781에 있어야 기본 설정과 맞는다. `--no-api`만 주고 `--grpc-bind`를 빼면 gRPC도 꺼진다.
 - 생성된 MP3에는 단어 시각이 없다. Phase 3의 첫 정렬은 문장과 길이 기반이다.

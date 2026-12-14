@@ -22,7 +22,7 @@ FACE_H = 200
 
 
 def die(message: str, code: int = 1) -> None:
-    print(f"record-avatar: {message}", file=sys.stderr)
+    print(f"record-ravartar: {message}", file=sys.stderr)
     raise SystemExit(code)
 
 
@@ -431,7 +431,7 @@ def main(argv: list[str]) -> None:
     if args and Path(args[0]).name in ("guppet", "guppet.exe"):
         args = args[1:]
     if not args or args[0] not in ("speak", "play"):
-        die("usage: record-avatar.py speak|play [flags] [--out FILE]")
+        die("usage: record-ravartar.py speak|play [flags] [--out FILE]")
 
     command = args[0]
     flags, out_arg = strip_out(args[1:])
@@ -492,7 +492,7 @@ def main(argv: list[str]) -> None:
         dest = root / dest
 
     window_id = find_window()
-    with tempfile.TemporaryDirectory(prefix="record-avatar-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="record-ravartar-") as tmp:
         raw = Path(tmp) / "avatar-raw.mov"
         record_and_play(window_id, raw, play_cmd, root)
         audio_start = align_audio(raw, audio, cues)

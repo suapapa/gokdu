@@ -7,13 +7,13 @@ import (
 	"os"
 	"strings"
 
-	ravartar "github.com/suapapa/ravartar/packages/go"
-	ravartarv1 "github.com/suapapa/ravartar/packages/go/ravartarv1"
+	ravatar "github.com/suapapa/ravatar/packages/go"
+	"github.com/suapapa/ravatar/packages/go/ravatarv1"
 	"google.golang.org/grpc"
 )
 
 // DefaultAddr is the local gRPC address used by this project.
-const DefaultAddr = "127.0.0.1:9999"
+const DefaultAddr = "127.0.0.1:7781"
 
 // Client sends avatar commands.
 type Client interface {
@@ -43,7 +43,7 @@ type Health struct {
 
 // GRPC is the Ravatar gRPC implementation.
 type GRPC struct {
-	raw   *ravartar.Client
+	raw   *ravatar.Client
 	token string
 }
 
@@ -52,12 +52,12 @@ func Dial(ctx context.Context, addr string) (*GRPC, error) {
 	if strings.TrimSpace(addr) == "" {
 		addr = DefaultAddr
 	}
-	var opts []ravartar.Option
+	var opts []ravatar.Option
 	token := strings.TrimSpace(os.Getenv("RAVARTAR_API_TOKEN"))
 	if token != "" {
-		opts = append(opts, ravartar.WithToken(token))
+		opts = append(opts, ravatar.WithToken(token))
 	}
-	raw, err := ravartar.Dial(ctx, addr, opts...)
+	raw, err := ravatar.Dial(ctx, addr, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (c *GRPC) Health(ctx context.Context) error {
 		return err
 	}
 	if info.Status != "ok" {
-		return fmt.Errorf("ravartar health status %q", info.Status)
+		return fmt.Errorf("ravatar health status %q", info.Status)
 	}
 	return nil
 }
@@ -99,10 +99,10 @@ func (c *GRPC) PlayMotion(ctx context.Context, name string) error {
 
 // SetPointer aims or clears the gaze.
 func (c *GRPC) SetPointer(ctx context.Context, nx, ny float64, clear bool) error {
-	req := &ravartarv1.SetPointerRequest{Clear: clear}
+	req := &ravatarv1.SetPointerRequest{Clear: clear}
 	if !clear {
-		req.Nx = ravartar.Float64(nx)
-		req.Ny = ravartar.Float64(ny)
+		req.Nx = ravatar.Float64(nx)
+		req.Ny = ravatar.Float64(ny)
 	}
 	_, err := c.raw.SetPointer(ctx, req)
 	return err
@@ -124,7 +124,7 @@ func (c *GRPC) Reset(ctx context.Context) error {
 func (c *GRPC) Close() error { return c.raw.Close() }
 
 // State returns the live snapshot. Used by verification.
-func (c *GRPC) State(ctx context.Context) (*ravartarv1.State, error) {
+func (c *GRPC) State(ctx context.Context) (*ravatarv1.State, error) {
 	return c.raw.State(ctx)
 }
 
@@ -141,12 +141,12 @@ func (c *GRPC) OpenLips(ctx context.Context) (LipStream, error) {
 }
 
 type lipStream struct {
-	stream grpc.ClientStreamingClient[ravartarv1.TalkFrame, ravartarv1.TalkResponse]
+	stream grpc.ClientStreamingClient[ravatarv1.TalkFrame, ravatarv1.TalkResponse]
 	sent   int
 }
 
 func (s *lipStream) Send(open float64, form *float64, ttlMS uint64) error {
-	frame := &ravartarv1.TalkFrame{Open: open, Form: form, TtlMs: ravartar.Uint64(ttlMS)}
+	frame := &ravatarv1.TalkFrame{Open: open, Form: form, TtlMs: ravatar.Uint64(ttlMS)}
 	if err := s.stream.Send(frame); err != nil {
 		return err
 	}

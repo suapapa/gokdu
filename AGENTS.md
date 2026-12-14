@@ -6,13 +6,13 @@ Guidance for coding agents working in **guppet** — a Go CLI that times Ravatar
 
 ## Core Invariants
 
-1. **Avatar transport is gRPC only.** Talk to Ravatar through `github.com/suapapa/ravartar/packages/go`. Do not add a REST client.
-2. **Default address is `127.0.0.1:9999`.** `ravartar.DefaultAddr` is `127.0.0.1:7781` and must not be used as the guppet default. Always pass an explicit address to `ravartar.Dial`. Override with `--addr` or `GUPPET_RAVARTAR_ADDR`. Playback and cue generation must not call `SwitchCharacter` or change window size or zoom.
+1. **Avatar transport is gRPC only.** Talk to Ravatar through `github.com/suapapa/ravatar/packages/go`. Do not add a REST client.
+2. **Default address is `127.0.0.1:7781`.** Always pass an explicit address to `ravatar.Dial`. Override with `--addr` or `GUPPET_RAVARTAR_ADDR`. Playback and cue generation must not call `SwitchCharacter` or change window size or zoom.
 3. **Playback clock follows rendered samples.** Cue events and envelope lip sync are scheduled from the audio position, not from wall-clock sleeps alone.
 4. **Cue sheets are the execution source.** Scripts and tags produce a JSON/YAML sheet. Playback reads the saved sheet.
 5. **Secrets stay out of source.** Load `.env` from the working directory. `TTS_API_KEY` authenticates speech synthesis. `OPENAI_APIKEY` authenticates direction tagging. `RAVARTAR_API_TOKEN` is sent only when set. Never commit `.env` or print key values.
 6. **TTS matches `tts.sh`.** Speech requests go to `https://llm.homin.dev/v1/audio/speech` with model `tts`, voice default `clone:Jia-1`, MP3 output, language `Auto`, and the trailing input suffix used by that script.
-7. **Sibling repository `../ravartar` is a control target.** Do not modify it from this project.
+7. **Sibling repository `../ravatar` is a control target.** Do not modify it from this project.
 
 ## Workspace Layout
 

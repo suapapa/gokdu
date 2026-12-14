@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DefaultAddr = "127.0.0.1:9999"
+	DefaultAddr = "127.0.0.1:7781"
 
 	LateFire = "fire"
 	LateSkip = "skip"
