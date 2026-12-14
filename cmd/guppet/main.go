@@ -183,19 +183,28 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 func cmdPlan(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
 	scriptPath := fs.String("script", "", "script path")
+	text := fs.String("text", "", "script text")
 	audioPath := fs.String("audio", "", "audio path")
 	out := fs.String("o", "", "output cue sheet")
 	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *scriptPath == "" || *audioPath == "" || *out == "" {
-		return fmt.Errorf("plan requires --script, --audio, and -o")
+	if *audioPath == "" || *out == "" || ((*scriptPath == "") == (*text == "")) {
+		return fmt.Errorf("plan requires --audio, -o, and exactly one of --script or --text")
 	}
-	if strings.EqualFold(filepath.Ext(*scriptPath), ".srt") {
+	if *scriptPath != "" && strings.EqualFold(filepath.Ext(*scriptPath), ".srt") {
 		return writeSRTPlan(ctx, *scriptPath, *audioPath, *out, *addr)
 	}
-	return writePlan(ctx, *scriptPath, *audioPath, *out, *addr)
+	src, err := readScriptInput(*scriptPath, *text)
+	if err != nil {
+		return err
+	}
+	sourceLabel := "--text"
+	if *scriptPath != "" {
+		sourceLabel = *scriptPath
+	}
+	return writePlanText(ctx, sourceLabel, src, *audioPath, *out, *addr)
 }
 
 func writeSRTPlan(ctx context.Context, scriptPath, audioPath, out, addr string) error {
@@ -243,8 +252,12 @@ func writePlan(ctx context.Context, scriptPath, audioPath, out, addr string) err
 	if err != nil {
 		return err
 	}
-	debuglog.Debugf("plan script %s audio %s", scriptPath, audioPath)
-	directed, err := directScript(ctx, string(src))
+	return writePlanText(ctx, scriptPath, string(src), audioPath, out, addr)
+}
+
+func writePlanText(ctx context.Context, sourceLabel, src, audioPath, out, addr string) error {
+	debuglog.Debugf("plan script %s audio %s", sourceLabel, audioPath)
+	directed, err := directScript(ctx, src)
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/hajimehoshi/go-mp3 v0.3.4
-	github.com/suapapa/ravatar/packages/go v0.0.0-20261214073428-688ac1f0c629
+	github.com/suapapa/ravatar/packages/go v0.0.0-20261214074504-ae7f8007f2bf
 	google.golang.org/grpc v1.86.0
 	gopkg.in/yaml.v3 v3.0.1
 )

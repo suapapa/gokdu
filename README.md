@@ -93,6 +93,7 @@ go run ./cmd/guppet play --cue examples/cues/greeting.yaml
 go run ./cmd/guppet play --cue FILE --dry-run
 go run ./cmd/guppet sheet --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
 go run ./cmd/guppet plan --script line.txt --audio take.wav -o sheet.yaml
+go run ./cmd/guppet plan --text "안녕하세요 오늘은 새로운 기능을 소개할게요" --audio take.wav -o sheet.yaml
 go run ./cmd/guppet plan --script talk.srt --audio take.wav -o sheet.yaml
 go run ./cmd/guppet speak --script line.txt --out-dir takes/demo
 go run ./cmd/guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
