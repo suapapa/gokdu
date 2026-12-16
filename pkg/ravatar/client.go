@@ -172,7 +172,7 @@ type Client struct {
 }
 
 // Dial connects to a Ravatar gRPC server. An empty address uses DefaultAddr.
-// Unless WithToken is given, RAVARTAR_API_TOKEN (or RAVATAR_API_TOKEN) is read from the environment.
+// Unless WithToken is given, RAVATAR_API_TOKEN is read from the environment.
 func Dial(ctx context.Context, addr string, opts ...Option) (*Client, error) {
 	if strings.TrimSpace(addr) == "" {
 		addr = DefaultAddr
@@ -202,12 +202,7 @@ func Dial(ctx context.Context, addr string, opts ...Option) (*Client, error) {
 }
 
 func envToken() string {
-	for _, key := range []string{"RAVARTAR_API_TOKEN", "RAVATAR_API_TOKEN"} {
-		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-			return v
-		}
-	}
-	return ""
+	return strings.TrimSpace(os.Getenv("RAVATAR_API_TOKEN"))
 }
 
 // Close closes the underlying gRPC connection.

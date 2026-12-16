@@ -1,17 +1,17 @@
 ---
-name: record-ravartar
-description: Records the Ravatar window while guppet speak or play runs, then saves an MP4 with the spoken audio. Use when the user asks to record the avatar, capture Ravatar during speech, 아바타를 녹화, 영상 녹화, or runs /record-ravartar.
+name: record-ravatar
+description: Records the Ravatar window while guppet speak or play runs, then saves an MP4 with the spoken audio. Use when the user asks to record the avatar, capture Ravatar during speech, 아바타를 녹화, 영상 녹화, or runs /record-ravatar.
 argument-hint: speak --text "..."
 ---
 
-# Record ravartar
+# Record ravatar
 
 Run from the guppet repository root. Use the recorder instead of starting screen capture by hand.
 
 ```sh
-python3 skills/record-ravartar/scripts/record-ravartar.py speak --text "안녕하세요"
-python3 skills/record-ravartar/scripts/record-ravartar.py speak --script line.txt --out-dir work/speak
-python3 skills/record-ravartar/scripts/record-ravartar.py play --cue work/speak/sheet.yaml
+python3 skills/record-ravatar/scripts/record-ravatar.py speak --text "안녕하세요"
+python3 skills/record-ravatar/scripts/record-ravatar.py speak --script line.txt --out-dir work/speak
+python3 skills/record-ravatar/scripts/record-ravatar.py play --cue work/speak/sheet.yaml
 ```
 
 Pass through the same `speak` or `play` flags the user gave, including `-text` and `--text`. Drop a leading `./bin/guppet` or `guppet` if the user included the command name.

@@ -252,7 +252,6 @@ func dialTestServer(t *testing.T, srv *fakeServer, opts ...Option) *Client {
 }
 
 func TestHealthStateCharactersAndAuth(t *testing.T) {
-	t.Setenv("RAVARTAR_API_TOKEN", "")
 	t.Setenv("RAVATAR_API_TOKEN", "env-token")
 	srv := &fakeServer{
 		watchStates: []*ravatarv1.State{

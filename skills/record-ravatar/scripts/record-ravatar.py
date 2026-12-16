@@ -22,7 +22,7 @@ FACE_H = 200
 
 
 def die(message: str, code: int = 1) -> None:
-    print(f"record-ravartar: {message}", file=sys.stderr)
+    print(f"record-ravatar: {message}", file=sys.stderr)
     raise SystemExit(code)
 
 
@@ -93,29 +93,98 @@ def ensure_binary(root: Path) -> Path:
     return binary
 
 
+def process_args(pids: set[int]) -> dict[int, list[str]]:
+    if not pids:
+        return {}
+    pid_list = ",".join(str(pid) for pid in sorted(pids))
+    out = run(["ps", "-ww", "-o", "pid=,args=", "-p", pid_list], capture_output=True)
+    if out.returncode != 0:
+        return {}
+    result: dict[int, list[str]] = {}
+    for line in out.stdout.splitlines():
+        parts = line.strip().split(None, 1)
+        if not parts:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        result[pid] = parts[1].split() if len(parts) > 1 else []
+    return result
+
+
 def find_window() -> str:
     script = r"""
 import Cocoa
+import Foundation
 let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
 guard let info = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else {
   exit(1)
 }
+var matches: [[String: Any]] = []
 for w in info {
   let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+  if owner.lowercased() != "ravatar" {
+    continue
+  }
   let name = w[kCGWindowName as String] as? String ?? ""
   let id = w[kCGWindowNumber as String] as? Int ?? 0
-  if owner == "ravartar" && name == "Ravatar" {
-    print(id)
-    exit(0)
-  }
+  let pid = w[kCGWindowOwnerPID as String] as? Int ?? 0
+  let layer = w[kCGWindowLayer as String] as? Int ?? 0
+  let bounds = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+  let width = (bounds["Width"] as? NSNumber)?.doubleValue ?? 0.0
+  let height = (bounds["Height"] as? NSNumber)?.doubleValue ?? 0.0
+  matches.append([
+    "id": id,
+    "pid": pid,
+    "owner": owner,
+    "name": name,
+    "layer": layer,
+    "width": width,
+    "height": height,
+  ])
+}
+if let data = try? JSONSerialization.data(withJSONObject: matches, options: []),
+   let text = String(data: data, encoding: .utf8) {
+  print(text)
+  exit(0)
 }
 exit(2)
 """
     found = run(["swift", "-e", script], capture_output=True)
-    window_id = found.stdout.strip()
-    if found.returncode != 0 or not window_id:
+    if found.returncode != 0 or not found.stdout.strip():
         die("Ravatar window not found")
-    return window_id
+    try:
+        candidates = json.loads(found.stdout)
+    except json.JSONDecodeError:
+        die("Ravatar window not found")
+
+    pids = {int(w.get("pid", 0)) for w in candidates if int(w.get("pid", 0)) > 0}
+    args_by_pid = process_args(pids)
+
+    usable = []
+    for w in candidates:
+        wid = int(w.get("id", 0))
+        pid = int(w.get("pid", 0))
+        width = float(w.get("width", 0))
+        height = float(w.get("height", 0))
+        if wid <= 0 or width < 100 or height < 100:
+            continue
+        if "--ui-panel" in args_by_pid.get(pid, []):
+            continue
+        usable.append(w)
+
+    if not usable:
+        die("Ravatar window not found")
+
+    chosen = max(
+        usable,
+        key=lambda w: (
+            1 if w.get("name") == "Ravatar" else 0,
+            float(w.get("width", 0)) * float(w.get("height", 0)),
+        ),
+    )
+    return str(int(chosen["id"]))
 
 
 def parse_sheet(path: Path) -> tuple[str, list[dict]]:
@@ -431,7 +500,7 @@ def main(argv: list[str]) -> None:
     if args and Path(args[0]).name in ("guppet", "guppet.exe"):
         args = args[1:]
     if not args or args[0] not in ("speak", "play"):
-        die("usage: record-ravartar.py speak|play [flags] [--out FILE]")
+        die("usage: record-ravatar.py speak|play [flags] [--out FILE]")
 
     command = args[0]
     flags, out_arg = strip_out(args[1:])
@@ -442,9 +511,15 @@ def main(argv: list[str]) -> None:
     os.chdir(root)
     binary = ensure_binary(root)
 
-    health = run([str(binary), "health"], cwd=root, capture_output=True)
+    addr = flag_value(flags, ("--addr", "-addr"))
+    health_cmd = [str(binary), "health"]
+    if addr:
+        health_cmd.extend(["--addr", addr])
+    health = run(health_cmd, cwd=root, capture_output=True)
     if health.returncode != 0:
         die((health.stderr or health.stdout).strip() or "Ravatar health check failed")
+
+    window_id = find_window()
 
     if command == "speak":
         if has_flag(flags, ("--text", "-text")) == has_flag(flags, ("--script", "-script")):
@@ -467,7 +542,6 @@ def main(argv: list[str]) -> None:
             die(f"speak failed with status {generated.returncode}")
         sheet = out_dir / "sheet.yaml"
         play_cmd = [str(binary), "play", "--cue", str(sheet)]
-        addr = flag_value(flags, ("--addr", "-addr"))
         if addr:
             play_cmd.extend(["--addr", addr])
         default_out = out_dir / "avatar.mp4"
@@ -491,8 +565,7 @@ def main(argv: list[str]) -> None:
     if not dest.is_absolute():
         dest = root / dest
 
-    window_id = find_window()
-    with tempfile.TemporaryDirectory(prefix="record-ravartar-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="record-ravatar-") as tmp:
         raw = Path(tmp) / "avatar-raw.mov"
         record_and_play(window_id, raw, play_cmd, root)
         audio_start = align_audio(raw, audio, cues)

@@ -53,7 +53,7 @@ func Dial(ctx context.Context, addr string) (*GRPC, error) {
 		addr = DefaultAddr
 	}
 	var opts []ravatar.Option
-	token := strings.TrimSpace(os.Getenv("RAVARTAR_API_TOKEN"))
+	token := strings.TrimSpace(os.Getenv("RAVATAR_API_TOKEN"))
 	if token != "" {
 		opts = append(opts, ravatar.WithToken(token))
 	}

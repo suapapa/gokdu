@@ -1,6 +1,6 @@
 # guppet
 
-대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI입니다.
+대본이나 음성에 맞춰 [Ravatar](https://github.com/suapapa/ravatar)의 표정, 제스처, 립싱크를 시간축으로 연출하는 Go CLI입니다.
 
 오디오는 이 도구가 macOS 스피커로 직접 재생하고, 재생 위치에 맞춰 `127.0.0.1:7781`의 Ravatar gRPC로 명령을 보냅니다. SRT로 만든 녹화용 큐시트는 재생할 때 스피커를 끕니다.
 
@@ -13,7 +13,7 @@
 ## 준비
 
 - Go 1.27
-- gRPC로 떠 있는 Ravatar. 현재 기본 주소는 `127.0.0.1:7781`입니다.
+- gRPC로 떠 있는 [Ravatar](https://github.com/suapapa/ravatar). 현재 기본 주소는 `127.0.0.1:7781`입니다.
 - 음성 합성에는 작업 디렉터리의 `.env`에 `TTS_API_KEY`가 필요합니다. `.env.example`을 복사해 값을 채우면 됩니다.
 - 태그 없는 문장에 표정과 모션을 붙이려면 `.env`에 `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`을 넣습니다. `OPENAI_ENDPOINT`는 OpenAI 호환 base URL입니다.
 
@@ -23,7 +23,7 @@ cp .env.example .env
 
 이미 셸에 같은 이름의 환경 변수가 있으면 그 값을 그대로 쓰고, `.env` 값으로 덮어쓰지 않습니다. `.env`는 git에 넣지 않습니다.
 
-Ravatar 토큰이 설정되어 있으면 `RAVARTAR_API_TOKEN`을 사용합니다. 주소는 `--addr` 또는 `GUPPET_RAVARTAR_ADDR`로 바꿀 수 있습니다.
+Ravatar 토큰이 설정되어 있으면 `RAVATAR_API_TOKEN`을 사용합니다. 주소는 `--addr` 또는 `GUPPET_RAVARTAR_ADDR`로 바꿀 수 있습니다.
 
 ## 빌드
 
@@ -200,7 +200,7 @@ if err == nil {
 }
 ```
 
-기본적으로 `RAVARTAR_API_TOKEN` 또는 `RAVATAR_API_TOKEN` 환경 변수가 있으면 Bearer 토큰으로 전송하며, `ravatar.WithToken(...)` 옵션으로 직접 지정할 수도 있습니다.
+기본적으로 `RAVATAR_API_TOKEN` 환경 변수가 있으면 Bearer 토큰으로 전송하며, `ravatar.WithToken(...)` 옵션으로 직접 지정할 수도 있습니다.
 
 ## 테스트
 

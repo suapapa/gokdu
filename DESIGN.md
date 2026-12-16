@@ -19,7 +19,7 @@ guppet은 대본이나 음성에 맞춰 Ravatar의 표정, 제스처, 립싱크�
 | REST `127.0.0.1:7780` | 연결되지 않는다. `--no-api`와 `--grpc-bind`를 함께 준 상태라 gRPC만 열려 있다 |
 | 패키지 기본 주소 | `ravatar.DefaultAddr`는 `127.0.0.1:7781`이다. 이번 실행 주소와 다르다 |
 | 설정 파일 | `~/Library/Application Support/io.ravatar.ravatar/config.json`의 `grpc_bind_addr`는 `127.0.0.1:7781`이다. 현재 프로세스는 CLI 플래그로 `0.0.0.0:9999`에 떠 있다 |
-| 인증 | 이 셸의 `RAVARTAR_API_TOKEN`은 비어 있고, `Health`와 `GetState`는 토큰 없이 성공했다 |
+| 인증 | 이 셸의 `RAVATAR_API_TOKEN`은 비어 있고, `Health`와 `GetState`는 토큰 없이 성공했다 |
 
 guppet의 기본 대상은 `127.0.0.1:7781`이다. 이 주소는 `ravatar.DefaultAddr` 및 설정 파일의 `grpc_bind_addr`와 같다. 주소는 플래그와 환경 변수로 바꿀 수 있게 한다.
 
@@ -29,7 +29,7 @@ guppet의 기본 대상은 `127.0.0.1:7781`이다. 이 주소는 `ravatar.Defaul
 
 - 오디오는 guppet이 macOS 스피커로 직접 재생한다.
 - TTS는 `tts.sh`와 같은 speech API를 쓰고, 기본 목소리는 `clone:Jia-1`이다. 요청 형식은 `internal/tts`에 옮겨 두었다.
-- 인증 키는 소스에 넣지 않는다. TTS는 `TTS_API_KEY`, Ravatar 토큰이 필요해지면 `RAVARTAR_API_TOKEN`을 읽는다.
+- 인증 키는 소스에 넣지 않는다. TTS는 `TTS_API_KEY`, Ravatar 토큰이 필요해지면 `RAVATAR_API_TOKEN`을 읽는다.
 - 아바타 명령은 gRPC로만 보낸다. REST 클라이언트는 만들지 않는다.
 
 ## 3. Ravatar gRPC 사용 범위
@@ -42,7 +42,7 @@ guppet의 기본 대상은 `127.0.0.1:7781`이다. 이 주소는 `ravatar.Defaul
 client, err := ravatar.Dial(ctx, "127.0.0.1:7781")
 ```
 
-토큰이 있으면 `ravatar.WithToken(os.Getenv("RAVARTAR_API_TOKEN"))`을 넘긴다. `Health`는 토큰 없이 호출할 수 있다.
+토큰이 있으면 `ravatar.WithToken(os.Getenv("RAVATAR_API_TOKEN"))`을 넘긴다. `Health`는 토큰 없이 호출할 수 있다.
 
 연출에 쓰는 호출:
 
