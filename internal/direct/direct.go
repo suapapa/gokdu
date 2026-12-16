@@ -19,6 +19,13 @@ import (
 	"github.com/suapapa/guppet/internal/script"
 )
 
+const (
+	// DefaultEndpoint is the default OpenAI API base URL used when OPENAI_ENDPOINT is unset.
+	DefaultEndpoint = "https://api.openai.com/v1"
+	// DefaultModel is the default OpenAI model used when OPENAI_MODEL is unset.
+	DefaultModel = "gpt-6.1-terra"
+)
+
 const systemPrompt = `You add Ravatar direction tags to a performance script.
 Return only the script text. Keep every spoken word and every punctuation mark. Insert tags; do not rewrite, translate, add, or remove spoken words.
 Allowed tags:
@@ -31,6 +38,47 @@ Use smile only as a short reaction, preferably [smile:900].
 Do not use [talk] or any name that is not listed.
 Match the meaning of each sentence. Greetings can use smile and nod. Surprise can use surprised and tilt. Questions can use tilt. Thanks can use smile. Apologies can use shy.
 Leave a sentence untagged only when no expression or motion fits.`
+
+// EnvConfig describes the resolved OpenAI settings without exposing the raw API key.
+type EnvConfig struct {
+	Endpoint        string
+	EndpointDefault bool
+	Model           string
+	ModelDefault    bool
+	HasAPIKey       bool
+	apiKey          string
+}
+
+// Env reads OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL, applying defaults for endpoint and model.
+func Env() EnvConfig {
+	return EnvFromLookup(os.Getenv)
+}
+
+// EnvFromLookup reads OpenAI settings using getenv, applying defaults for endpoint and model.
+func EnvFromLookup(getenv func(string) string) EnvConfig {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	endpoint := strings.TrimSpace(getenv("OPENAI_ENDPOINT"))
+	endpointDefault := endpoint == ""
+	if endpointDefault {
+		endpoint = DefaultEndpoint
+	}
+	model := strings.TrimSpace(getenv("OPENAI_MODEL"))
+	modelDefault := model == ""
+	if modelDefault {
+		model = DefaultModel
+	}
+	apiKey := strings.TrimSpace(getenv("OPENAI_APIKEY"))
+	return EnvConfig{
+		Endpoint:        endpoint,
+		EndpointDefault: endpointDefault,
+		Model:           model,
+		ModelDefault:    modelDefault,
+		HasAPIKey:       apiKey != "",
+		apiKey:          apiKey,
+	}
+}
 
 // Client calls an OpenAI-compatible chat completions endpoint.
 type Client struct {
@@ -48,54 +96,68 @@ type chatMessage struct {
 type chatRequest struct {
 	Model       string        `json:"model"`
 	Messages    []chatMessage `json:"messages"`
-	Temperature float64       `json:"temperature"`
+	Temperature *float64      `json:"temperature,omitempty"`
 }
 
-// Configured reports whether endpoint, key, and model are all set.
+// Configured reports whether the OpenAI environment configuration is valid.
 func Configured() bool {
-	ready, _ := configState()
-	return ready
+	_, err := NewFromEnv()
+	return err == nil
 }
 
-func configState() (ready bool, partial bool) {
-	n := 0
-	for _, key := range []string{"OPENAI_ENDPOINT", "OPENAI_APIKEY", "OPENAI_MODEL"} {
-		if strings.TrimSpace(os.Getenv(key)) != "" {
-			n++
-		}
+func resolveEndpoint(endpoint string) string {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return DefaultEndpoint
 	}
-	return n == 3, n > 0 && n < 3
+	return endpoint
 }
 
-func missingConfig() error {
-	var missing []string
-	for _, key := range []string{"OPENAI_ENDPOINT", "OPENAI_APIKEY", "OPENAI_MODEL"} {
-		if strings.TrimSpace(os.Getenv(key)) == "" {
-			missing = append(missing, key)
-		}
+func resolveModel(model string) (string, error) {
+	model = strings.TrimSpace(model)
+	if model == "" {
+		return DefaultModel, nil
 	}
-	if len(missing) == 0 {
-		return nil
+	if strings.ContainsAny(model, " \t\r\n") {
+		return "", errors.New("OPENAI_MODEL must not contain whitespace")
 	}
-	return fmt.Errorf("missing %s", strings.Join(missing, ", "))
+	return model, nil
 }
 
-// NewFromEnv builds a client from OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL.
+// NewFromEnv builds a client from OPENAI_APIKEY, OPENAI_ENDPOINT, and OPENAI_MODEL.
 func NewFromEnv() (*Client, error) {
-	if err := missingConfig(); err != nil {
+	return NewFromLookup(os.Getenv)
+}
+
+// NewFromLookup builds a client using getenv for OPENAI_APIKEY, OPENAI_ENDPOINT, and OPENAI_MODEL.
+func NewFromLookup(getenv func(string) string) (*Client, error) {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	cfg := EnvFromLookup(getenv)
+	if !cfg.HasAPIKey {
+		if strings.TrimSpace(getenv("OPENAPI_APIKEY")) != "" {
+			return nil, errors.New("OPENAI_APIKEY is required (OPENAPI_APIKEY is set; rename it to OPENAI_APIKEY)")
+		}
+		return nil, errors.New("OPENAI_APIKEY is required")
+	}
+	if _, err := chatURL(cfg.Endpoint); err != nil {
+		return nil, err
+	}
+	if _, err := resolveModel(cfg.Model); err != nil {
 		return nil, err
 	}
 	return &Client{
-		Endpoint: strings.TrimSpace(os.Getenv("OPENAI_ENDPOINT")),
-		APIKey:   strings.TrimSpace(os.Getenv("OPENAI_APIKEY")),
-		Model:    strings.TrimSpace(os.Getenv("OPENAI_MODEL")),
+		Endpoint: cfg.Endpoint,
+		APIKey:   cfg.apiKey,
+		Model:    cfg.Model,
 		HTTP:     &http.Client{Timeout: 90 * time.Second},
 	}, nil
 }
 
-// Apply adds tags to a plain script when the LLM is configured.
+// Apply adds tags to a plain script using the OpenAI direction client.
 // A script that already has direction tags is returned unchanged.
-// When none of the OpenAI settings are set, the original script is returned.
+// Untagged scripts fail when OPENAI_APIKEY or OPENAI_* configuration is invalid.
 func Apply(ctx context.Context, src string) (string, bool, error) {
 	tagged, err := hasTags(src)
 	if err != nil {
@@ -105,19 +167,11 @@ func Apply(ctx context.Context, src string) (string, bool, error) {
 		debuglog.Debugf("direct skip: script already has tags")
 		return src, false, nil
 	}
-	ready, partial := configState()
-	if partial {
-		return "", false, missingConfig()
-	}
-	if !ready {
-		debuglog.Debugf("direct skip: OPENAI_ENDPOINT, OPENAI_APIKEY, or OPENAI_MODEL is empty")
-		return src, false, nil
-	}
-	debuglog.Debugf("direct request model=%s", strings.TrimSpace(os.Getenv("OPENAI_MODEL")))
 	client, err := NewFromEnv()
 	if err != nil {
 		return "", false, err
 	}
+	debuglog.Debugf("direct request model=%s", client.Model)
 	out, err := client.Annotate(ctx, src)
 	if err != nil {
 		return "", false, err
@@ -133,49 +187,7 @@ func (c *Client) Annotate(ctx context.Context, src string) (string, error) {
 	if strings.TrimSpace(src) == "" {
 		return "", errors.New("script text is required")
 	}
-	if strings.TrimSpace(c.Model) == "" {
-		return "", errors.New("OPENAI_MODEL is empty")
-	}
-	endpoint, err := chatURL(c.Endpoint)
-	if err != nil {
-		return "", err
-	}
-	debuglog.Debugf("direct post %s model=%s", endpoint, c.Model)
-	body, err := json.Marshal(chatRequest{
-		Model: c.Model,
-		Messages: []chatMessage{
-			{Role: "system", Content: systemPrompt},
-			{Role: "user", Content: src},
-		},
-		Temperature: 0.2,
-	})
-	if err != nil {
-		return "", err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
-	req.Header.Set("Content-Type", "application/json")
-	httpClient := c.HTTP
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return "", err
-	}
-	debuglog.Debugf("direct response status=%s bytes=%d", resp.Status, len(raw))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("direction request failed: %s: %s", resp.Status, bytes.TrimSpace(raw))
-	}
-	text, err := completionText(raw)
+	text, err := c.complete(ctx, systemPrompt, src)
 	if err != nil {
 		return "", err
 	}
@@ -187,14 +199,123 @@ func (c *Client) Annotate(ctx context.Context, src string) (string, error) {
 	return out, nil
 }
 
-func chatURL(endpoint string) (string, error) {
+// Check verifies OpenAI connectivity, authentication, and model availability.
+func (c *Client) Check(ctx context.Context) error {
+	if c == nil {
+		return errors.New("direct client is nil")
+	}
+	apiKey := strings.TrimSpace(c.APIKey)
+	if apiKey == "" {
+		return errors.New("OPENAI_APIKEY is required")
+	}
+	model, err := resolveModel(c.Model)
+	if err != nil {
+		return err
+	}
+	modelsEndpoint, err := modelsURL(resolveEndpoint(c.Endpoint))
+	if err != nil {
+		return err
+	}
+	httpClient := c.HTTP
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 10 * time.Second}
+	}
+
+	u, err := url.Parse(modelsEndpoint)
+	if err != nil {
+		return fmt.Errorf("OPENAI_ENDPOINT: %w", err)
+	}
+	singleU := *u
+	singleU.Path = strings.TrimRight(u.Path, "/") + "/" + model
+	singleU.RawPath = strings.TrimRight(u.EscapedPath(), "/") + "/" + url.PathEscape(model)
+
+	status, raw, err := c.getJSON(ctx, httpClient, singleU.String(), apiKey)
+	if err != nil {
+		return err
+	}
+	if status >= 200 && status < 300 {
+		return nil
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return fmt.Errorf("openai auth failed (%d): %s", status, apiErrorDetail(raw, apiKey, status))
+	}
+
+	listStatus, listRaw, err := c.getJSON(ctx, httpClient, modelsEndpoint, apiKey)
+	if err != nil {
+		return err
+	}
+	if listStatus == http.StatusUnauthorized || listStatus == http.StatusForbidden {
+		return fmt.Errorf("openai auth failed (%d): %s", listStatus, apiErrorDetail(listRaw, apiKey, listStatus))
+	}
+	if listStatus >= 200 && listStatus < 300 {
+		var payload struct {
+			Data json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(listRaw, &payload); err == nil {
+			trimmed := bytes.TrimSpace(payload.Data)
+			if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+				var items []struct {
+					ID string `json:"id"`
+				}
+				if err := json.Unmarshal(trimmed, &items); err == nil {
+					for _, item := range items {
+						if item.ID == model {
+							return nil
+						}
+					}
+					return fmt.Errorf("model %q not found at %s", model, modelsEndpoint)
+				}
+			}
+		}
+		_, err := c.complete(ctx, "Reply with OK.", "OK")
+		return err
+	}
+	if listStatus == http.StatusNotFound || listStatus == http.StatusMethodNotAllowed || listStatus == http.StatusNotImplemented {
+		_, err := c.complete(ctx, "Reply with OK.", "OK")
+		return err
+	}
+	return fmt.Errorf("openai check failed (%d): %s", listStatus, apiErrorDetail(listRaw, apiKey, listStatus))
+}
+
+func (c *Client) getJSON(ctx context.Context, httpClient *http.Client, target, apiKey string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return 0, nil, redactError(err, apiKey)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return resp.StatusCode, nil, redactError(err, apiKey)
+	}
+	return resp.StatusCode, raw, nil
+}
+
+func supportsTemperature(model string) bool {
+	m := strings.ToLower(strings.TrimSpace(model))
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		m = m[i+1:]
+	}
+	for _, prefix := range []string{"gpt-5", "gpt-6", "o1", "o3", "o4"} {
+		if strings.HasPrefix(m, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
+func parseChatURL(endpoint string) (*url.URL, error) {
 	endpoint = strings.TrimSpace(endpoint)
 	u, err := url.Parse(endpoint)
 	if err != nil {
-		return "", fmt.Errorf("OPENAI_ENDPOINT: %w", err)
+		return nil, fmt.Errorf("OPENAI_ENDPOINT: %w", err)
 	}
-	if u.Scheme == "" || u.Host == "" {
-		return "", errors.New("OPENAI_ENDPOINT must be an absolute URL")
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, errors.New("OPENAI_ENDPOINT must be an absolute http(s) URL")
 	}
 	path := strings.TrimRight(u.Path, "/")
 	switch {
@@ -206,7 +327,68 @@ func chatURL(endpoint string) (string, error) {
 		u.Path = path + "/chat/completions"
 	}
 	u.RawPath = ""
+	return u, nil
+}
+
+func chatURL(endpoint string) (string, error) {
+	u, err := parseChatURL(endpoint)
+	if err != nil {
+		return "", err
+	}
 	return u.String(), nil
+}
+
+func modelsURL(endpoint string) (string, error) {
+	u, err := parseChatURL(endpoint)
+	if err != nil {
+		return "", err
+	}
+	u.Path = strings.TrimSuffix(u.Path, "/chat/completions") + "/models"
+	u.RawPath = ""
+	return u.String(), nil
+}
+
+func redactSecret(text, secret string) string {
+	if secret != "" {
+		text = strings.ReplaceAll(text, secret, "[REDACTED]")
+	}
+	return text
+}
+
+func redactError(err error, secret string) error {
+	if err == nil || secret == "" {
+		return err
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, secret) {
+		return err
+	}
+	return errors.New(redactSecret(msg, secret))
+}
+
+func apiErrorDetail(raw []byte, secret string, status int) string {
+	var errPayload struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	msg := ""
+	if err := json.Unmarshal(raw, &errPayload); err == nil {
+		msg = strings.TrimSpace(errPayload.Error.Message)
+	}
+	if msg == "" {
+		msg = string(bytes.TrimSpace(raw))
+	}
+	msg = strings.Join(strings.Fields(msg), " ")
+	msg = redactSecret(msg, secret)
+	if msg == "" {
+		return http.StatusText(status)
+	}
+	if utf8.RuneCountInString(msg) > 200 {
+		runes := []rune(msg)
+		msg = string(runes[:200]) + "..."
+	}
+	return msg
 }
 
 func completionText(raw []byte) (string, error) {

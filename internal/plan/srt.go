@@ -32,7 +32,7 @@ func FromSRT(ctx context.Context, in SRTInput) (cue.Sheet, error) {
 		return cue.Sheet{}, err
 	}
 	if in.Director == nil {
-		return cue.Sheet{}, fmt.Errorf("srt planning requires OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL")
+		return cue.Sheet{}, fmt.Errorf("srt planning requires an OpenAI director (OPENAI_APIKEY)")
 	}
 	cues, err := srt.Parse(in.Source)
 	if err != nil {

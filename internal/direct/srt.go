@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/suapapa/guppet/internal/cue"
 	"github.com/suapapa/guppet/internal/debuglog"
@@ -99,21 +100,34 @@ func (c *Client) directChunk(ctx context.Context, cues []srt.Cue, start, end int
 }
 
 func (c *Client) complete(ctx context.Context, system, user string) (string, error) {
-	if strings.TrimSpace(c.Model) == "" {
-		return "", errors.New("OPENAI_MODEL is empty")
+	if c == nil {
+		return "", errors.New("direct client is nil")
 	}
-	endpoint, err := chatURL(c.Endpoint)
+	apiKey := strings.TrimSpace(c.APIKey)
+	if apiKey == "" {
+		return "", errors.New("OPENAI_APIKEY is required")
+	}
+	model, err := resolveModel(c.Model)
 	if err != nil {
 		return "", err
 	}
-	body, err := json.Marshal(chatRequest{
-		Model: c.Model,
+	endpoint, err := chatURL(resolveEndpoint(c.Endpoint))
+	if err != nil {
+		return "", err
+	}
+	debuglog.Debugf("direct post %s model=%s", endpoint, model)
+	reqBody := chatRequest{
+		Model: model,
 		Messages: []chatMessage{
 			{Role: "system", Content: system},
 			{Role: "user", Content: user},
 		},
-		Temperature: 0.2,
-	})
+	}
+	if supportsTemperature(model) {
+		temp := 0.2
+		reqBody.Temperature = &temp
+	}
+	body, err := json.Marshal(reqBody)
 	if err != nil {
 		return "", err
 	}
@@ -121,24 +135,24 @@ func (c *Client) complete(ctx context.Context, system, user string) (string, err
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 	httpClient := c.HTTP
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = &http.Client{Timeout: 90 * time.Second}
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", redactError(err, apiKey)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", err
+		return "", redactError(err, apiKey)
 	}
 	debuglog.Debugf("direct response status=%s bytes=%d", resp.Status, len(raw))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("direction request failed: %s: %s", resp.Status, bytes.TrimSpace(raw))
+		return "", fmt.Errorf("direction request failed: %s: %s", resp.Status, redactSecret(string(bytes.TrimSpace(raw)), apiKey))
 	}
 	return completionText(raw)
 }

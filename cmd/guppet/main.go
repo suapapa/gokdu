@@ -15,6 +15,7 @@ import (
 	"github.com/suapapa/guppet/internal/cue"
 	"github.com/suapapa/guppet/internal/debuglog"
 	"github.com/suapapa/guppet/internal/direct"
+	"github.com/suapapa/guppet/internal/doctor"
 	"github.com/suapapa/guppet/internal/envfile"
 	"github.com/suapapa/guppet/internal/plan"
 	"github.com/suapapa/guppet/internal/script"
@@ -37,13 +38,15 @@ func run(args []string) error {
 		debuglog.Debugf("command %s", args[0])
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("usage: guppet <health|play|plan|sheet|speak|direct> [flags]")
+		return fmt.Errorf("usage: guppet <health|doctor|play|plan|sheet|speak|direct> [flags]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	switch args[0] {
 	case "health":
 		return cmdHealth(ctx, args[1:])
+	case "doctor":
+		return cmdDoctor(ctx, args[1:])
 	case "play":
 		return cmdPlay(ctx, args[1:])
 	case "plan":
@@ -55,7 +58,7 @@ func run(args []string) error {
 	case "direct":
 		return cmdDirect(ctx, args[1:])
 	case "-h", "--help", "help":
-		fmt.Println("usage: guppet <health|play|plan|sheet|speak|direct> [flags]")
+		fmt.Println("usage: guppet <health|doctor|play|plan|sheet|speak|direct> [flags]")
 		return nil
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
@@ -89,6 +92,26 @@ func cmdHealth(ctx context.Context, args []string) error {
 	}
 	debuglog.Debugf("health status=%s version=%s character=%s headless=%v", info.Status, info.Version, info.Character, info.Headless)
 	fmt.Printf("status=%s version=%s character=%s headless=%v addr=%s\n", info.Status, info.Version, info.Character, info.Headless, *addr)
+	return nil
+}
+
+func cmdDoctor(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cwd, _ := os.Getwd()
+	report := doctor.Run(ctx, doctor.Options{
+		Addr:     *addr,
+		RepoRoot: cwd,
+	})
+	if err := report.Write(os.Stdout); err != nil {
+		return err
+	}
+	if !report.OK() {
+		return fmt.Errorf("doctor found %d issue(s)", report.FailedCount())
+	}
 	return nil
 }
 
@@ -212,12 +235,9 @@ func writeSRTPlan(ctx context.Context, scriptPath, audioPath, out, addr string) 
 	if err != nil {
 		return err
 	}
-	if !direct.Configured() {
-		return fmt.Errorf("srt planning requires OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL")
-	}
 	client, err := direct.NewFromEnv()
 	if err != nil {
-		return err
+		return fmt.Errorf("srt planning: %w", err)
 	}
 	pcm, err := audio.DecodeFile(audioPath)
 	if err != nil {
@@ -304,15 +324,20 @@ func cmdSheet(ctx context.Context, args []string) error {
 		return err
 	}
 	dir := *outDir
+	createdTemp := false
 	if dir == "" {
 		tmp, err := os.MkdirTemp("", "guppet-sheet-*")
 		if err != nil {
 			return err
 		}
 		dir = tmp
+		createdTemp = true
 	}
 	cuePath, err := writeSpokenSheet(ctx, *scriptPath, *text, dir, *voice, *speed, *instructions, *addr)
 	if err != nil {
+		if createdTemp {
+			_ = os.RemoveAll(dir)
+		}
 		return err
 	}
 	fmt.Println(cuePath)
@@ -344,11 +369,11 @@ func writeSpokenSheet(ctx context.Context, scriptPath, text, outDir, voice strin
 		return "", err
 	}
 	debuglog.Debugf("speak spoken %q voice=%s speed=%g out=%s", spoken, voice, speed, outDir)
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return "", err
-	}
 	client, err := tts.NewFromEnv()
 	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return "", err
 	}
 	mp3Path := filepath.Join(outDir, "speech.mp3")
@@ -430,12 +455,9 @@ func cmdDirect(ctx context.Context, args []string) error {
 	debuglog.Debugf("direct input %q tagged=%v", src, hasTag)
 	directed := src
 	if !hasTag {
-		if !direct.Configured() {
-			return fmt.Errorf("direct requires OPENAI_ENDPOINT, OPENAI_APIKEY, and OPENAI_MODEL")
-		}
 		client, err := direct.NewFromEnv()
 		if err != nil {
-			return err
+			return fmt.Errorf("direct: %w", err)
 		}
 		directed, err = client.Annotate(ctx, src)
 		if err != nil {

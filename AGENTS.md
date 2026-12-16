@@ -21,11 +21,12 @@ guppet/
 ├── AGENTS.md
 ├── README.md
 ├── DESIGN.md
-├── cmd/guppet/          # CLI: health, play, plan, speak
+├── cmd/guppet/          # CLI: health, doctor, play, plan, sheet, speak, direct
 ├── internal/cue/        # Cue sheet load, save, validate
 ├── internal/script/     # Direction tag parser
 ├── internal/debuglog/   # DEBUG progress logs
 ├── internal/direct/     # LLM tags for plain scripts
+├── internal/doctor/     # Environment and readiness checks
 ├── internal/plan/       # Rule-based CuePlanner
 ├── internal/align/      # Silence regions and sentence timing
 ├── internal/tts/        # Speech API client
@@ -52,13 +53,15 @@ guppet/
 ```sh
 go test ./...
 go run ./cmd/guppet health
+go run ./cmd/guppet doctor
+make doctor
 go run ./cmd/guppet play --cue FILE
 go run ./cmd/guppet plan --script FILE --audio FILE -o FILE
 go run ./cmd/guppet speak --script FILE --out-dir DIR
 go run ./cmd/guppet direct --text TEXT
 ```
 
-`speak` needs `TTS_API_KEY` in the environment or in `.env`. Plain scripts are tagged by the LLM when `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, and `OPENAI_MODEL` are set. `play` needs a running Ravatar gRPC server on the configured address.
+`speak` needs `TTS_API_KEY` in the environment or in `.env`. Plain scripts and `.srt` cue sheets require `OPENAI_APIKEY`; `OPENAI_ENDPOINT` defaults to `https://api.openai.com/v1` and `OPENAI_MODEL` defaults to `gpt-6.1-terra`. Missing `OPENAI_APIKEY` or invalid `OPENAI_*` settings abort cue generation. `play` and `doctor` check a running Ravatar gRPC server on the configured address.
 
 ## Document Index
 

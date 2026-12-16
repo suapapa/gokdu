@@ -15,7 +15,7 @@
 - Go 1.27
 - gRPC로 떠 있는 [Ravatar](https://github.com/suapapa/ravatar). 현재 기본 주소는 `127.0.0.1:7781`입니다.
 - 음성 합성에는 작업 디렉터리의 `.env`에 `TTS_API_KEY`가 필요합니다. `.env.example`을 복사해 값을 채우면 됩니다.
-- 태그 없는 문장에 표정과 모션을 붙이려면 `.env`에 `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`을 넣습니다. `OPENAI_ENDPOINT`는 OpenAI 호환 base URL입니다.
+- 태그 없는 문장에 표정과 모션을 붙이려면 `.env`에 `OPENAI_APIKEY`를 넣습니다. `OPENAI_ENDPOINT`는 OpenAI 호환 base URL(기본 `https://api.openai.com/v1`)이고, `OPENAI_MODEL`의 기본값은 `gpt-6.1-terra`입니다. `OPENAI_APIKEY`가 없거나 `OPENAI_*` 설정이 잘못되면 태그 없는 대본이나 `.srt`로 큐시트를 만들지 않습니다.
 
 ```sh
 cp .env.example .env
@@ -46,6 +46,7 @@ go build -o bin/guppet ./cmd/guppet
 
 ```sh
 ./bin/guppet health
+./bin/guppet doctor
 ./bin/guppet play --cue examples/cues/greeting.yaml
 ```
 
@@ -65,7 +66,7 @@ Ravatar가 `127.0.0.1:7781`에서 떠 있고, 저장소 루트에 `.env`가 있�
 ./bin/guppet speak --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
 ```
 
-이 명령은 문장을 `clone:Jia-1` 목소리로 합성하고, 인사에는 짧은 미소, 소개에는 끄덕임을 넣은 뒤 스피커로 재생하면서 아바타에 맞춥니다. `.env`에 OpenAI 설정이 있으면 태그 없는 문장에 표정과 모션 태그를 먼저 붙입니다. 결과 파일은 `work/speak/`에 저장됩니다. 재생은 현재 캐릭터와 창 크기, 확대 비율을 바꾸지 않습니다.
+이 명령은 문장을 `clone:Jia-1` 목소리로 합성하고, 인사에는 짧은 미소, 소개에는 끄덕임을 넣은 뒤 스피커로 재생하면서 아바타에 맞춥니다. 태그 없는 문장은 OpenAI(`OPENAI_APIKEY`, 기본 엔드포인트 `https://api.openai.com/v1`, 기본 모델 `gpt-6.1-terra`)로 표정과 모션 태그를 먼저 붙이며, `OPENAI_APIKEY`가 없거나 `OPENAI_*` 설정이 잘못되면 큐시트를 만들지 않습니다. 결과 파일은 `work/speak/`에 저장됩니다. 재생은 현재 캐릭터와 창 크기, 확대 비율을 바꾸지 않습니다.
 
 큐시트만 임시로 만들려면 다음을 사용합니다. 출력된 경로가 생성된 `sheet.yaml`입니다.
 
@@ -89,6 +90,7 @@ go run ./cmd/guppet speak --text "안녕하세요 오늘은 새로운 기능을 
 
 ```sh
 go run ./cmd/guppet health
+go run ./cmd/guppet doctor
 go run ./cmd/guppet play --cue examples/cues/greeting.yaml
 go run ./cmd/guppet play --cue FILE --dry-run
 go run ./cmd/guppet sheet --text "안녕하세요 오늘은 새로운 기능을 소개할게요"
@@ -103,11 +105,12 @@ go run ./cmd/guppet direct --text "안녕하세요. 오늘은 새 기능을 소�
 | 명령 | 하는 일 |
 | --- | --- |
 | `health` | Ravatar 상태와 캐릭터를 출력합니다 |
+| `doctor` | Ravatar 연결, OpenAI 설정/연결, TTS 연결, 화면 녹화 준비 상태를 점검해 출력합니다 (`make doctor`) |
 | `play` | 큐시트와 오디오를 재생하며 표정, 모션, 립싱크를 보냅니다. 캐릭터와 크기는 바꾸지 않습니다. 녹화용 시트는 스피커를 끄고 재생합니다 |
 | `plan` | 대본 태그와 오디오 길이로 큐시트를 만듭니다. `.srt` 대본은 자막 시각과 기존 음성으로 녹화용 큐시트를 만듭니다 |
 | `sheet` | 문장이나 대본으로 큐시트만 만듭니다. `--out-dir`이 없으면 임시 디렉터리에 저장하고 경로를 출력합니다 |
 | `speak` | 태그를 뺀 대본을 `clone:Jia-1` 목소리로 합성하고, 큐시트를 만든 뒤 재생합니다 |
-| `direct` | 태그 없는 문장에 표정과 모션 태그를 붙여 출력합니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다 |
+| `direct` | 태그 없는 문장에 표정과 모션 태그를 붙여 출력합니다. `OPENAI_APIKEY`가 필요하며 `OPENAI_ENDPOINT` 기본값은 `https://api.openai.com/v1`, `OPENAI_MODEL` 기본값은 `gpt-6.1-terra`입니다 |
 
 `speak` 옵션 `--voice`, `--speed`, `--instructions`는 `tts.sh`와 같은 뜻입니다. `--no-play`는 파일만 만들고 재생하지 않습니다.
 
@@ -126,7 +129,7 @@ python3 skills/record-ravatar/scripts/record-ravatar.py play --cue work/speak/sh
 
 SRT 자막과 이미 있는 음성 파일을 주면, 그 음성 길이만큼의 큐시트만 만듭니다. 음성은 합성하지 않습니다. 만든 시트는 아바타 화면을 직접 녹화할 때 재생합니다.
 
-`.env`에 `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 필요합니다. 셋 중 하나라도 없으면 큐시트를 만들지 않습니다.
+`.env`에 `OPENAI_APIKEY`가 필요합니다(`OPENAI_ENDPOINT` 기본값은 `https://api.openai.com/v1`, `OPENAI_MODEL` 기본값은 `gpt-6.1-terra`). `OPENAI_APIKEY`가 없거나 `OPENAI_*` 설정이 잘못되면 큐시트를 만들지 않습니다.
 
 ```sh
 ./bin/guppet plan --script talk.srt --audio take.wav -o talk.yaml
@@ -163,7 +166,7 @@ LOG_LEVEL=DEBUG ./bin/guppet speak --script examples/demo.txt --no-play
 
 `[smile:900]`처럼 뒤에 밀리초를 붙이면 그 시간만 표정이 유지됩니다. 숫자를 생략한 `smile`은 900ms 리액션입니다. `[look:0.3,-0.1]`은 시선을 옮깁니다.
 
-태그가 없는 문장은 키워드 규칙으로 표정과 모션을 고릅니다. `OPENAI_ENDPOINT`, `OPENAI_APIKEY`, `OPENAI_MODEL`이 모두 있으면 `speak`, `sheet`, `plan`이 문장 의미에 맞춰 `[smile:900]`, `[nod]` 같은 태그를 넣습니다. 이미 태그가 있는 대본은 그대로 둡니다. 붙인 대본만 보려면 `direct`를 사용합니다.
+태그가 없는 문장은 `OPENAI_APIKEY`로 OpenAI(`OPENAI_ENDPOINT` 기본 `https://api.openai.com/v1`, `OPENAI_MODEL` 기본 `gpt-6.1-terra`)를 호출해 문장 의미에 맞춰 `[smile:900]`, `[nod]` 같은 태그를 넣습니다. `OPENAI_APIKEY`가 없거나 `OPENAI_*` 설정이 잘못되면 `speak`, `sheet`, `plan`은 큐시트를 만들지 않고 오류를 반환합니다. 이미 태그가 있는 대본은 OpenAI 호출 없이 그대로 두고 규칙으로 큐시트를 만듭니다. 붙인 대본만 보려면 `direct`를 사용합니다.
 
 ```sh
 ./bin/guppet direct --text "안녕하세요. 오늘은 새 기능을 소개할게요. 잠깐, 이건 예상 밖인데요?"
