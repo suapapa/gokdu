@@ -10,22 +10,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/avatar"
-	"github.com/suapapa/guppet/internal/cue"
-	"github.com/suapapa/guppet/internal/debuglog"
-	"github.com/suapapa/guppet/internal/direct"
-	"github.com/suapapa/guppet/internal/doctor"
-	"github.com/suapapa/guppet/internal/envfile"
-	"github.com/suapapa/guppet/internal/plan"
-	"github.com/suapapa/guppet/internal/script"
-	"github.com/suapapa/guppet/internal/sync"
-	"github.com/suapapa/guppet/internal/tts"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/avatar"
+	"github.com/suapapa/gokdu/internal/cue"
+	"github.com/suapapa/gokdu/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/direct"
+	"github.com/suapapa/gokdu/internal/doctor"
+	"github.com/suapapa/gokdu/internal/envfile"
+	"github.com/suapapa/gokdu/internal/plan"
+	"github.com/suapapa/gokdu/internal/script"
+	"github.com/suapapa/gokdu/internal/sync"
+	"github.com/suapapa/gokdu/internal/tts"
 )
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintf(os.Stderr, "guppet: %v\n", err)
+		fmt.Fprintf(os.Stderr, "gokdu: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -38,7 +38,7 @@ func run(args []string) error {
 		debuglog.Debugf("command %s", args[0])
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("usage: guppet <health|doctor|play|plan|sheet|speak|direct> [flags]")
+		return fmt.Errorf("usage: gokdu <health|doctor|play|plan|sheet|speak|direct> [flags]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -58,7 +58,7 @@ func run(args []string) error {
 	case "direct":
 		return cmdDirect(ctx, args[1:])
 	case "-h", "--help", "help":
-		fmt.Println("usage: guppet <health|doctor|play|plan|sheet|speak|direct> [flags]")
+		fmt.Println("usage: gokdu <health|doctor|play|plan|sheet|speak|direct> [flags]")
 		return nil
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
@@ -66,7 +66,7 @@ func run(args []string) error {
 }
 
 func defaultAddr() string {
-	if v := strings.TrimSpace(os.Getenv("GUPPET_RAVARTAR_ADDR")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("GOKDU_GAKSI_ADDR")); v != "" {
 		return v
 	}
 	return avatar.DefaultAddr
@@ -74,7 +74,7 @@ func defaultAddr() string {
 
 func cmdHealth(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("health", flag.ContinueOnError)
-	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
+	addr := fs.String("addr", defaultAddr(), "Gaksi gRPC address")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func cmdHealth(ctx context.Context, args []string) error {
 
 func cmdDoctor(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
-	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
+	addr := fs.String("addr", defaultAddr(), "Gaksi gRPC address")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -118,7 +118,7 @@ func cmdDoctor(ctx context.Context, args []string) error {
 func cmdPlay(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("play", flag.ContinueOnError)
 	cuePath := fs.String("cue", "", "cue sheet path")
-	addr := fs.String("addr", "", "Ravatar gRPC address")
+	addr := fs.String("addr", "", "Gaksi gRPC address")
 	dry := fs.Bool("dry-run", false, "print cues without playing")
 	resetEnd := fs.Bool("reset-end", true, "return to the normal expression when playback ends")
 	if err := fs.Parse(args); err != nil {
@@ -165,7 +165,7 @@ func playSheet(ctx context.Context, cuePath, addr string, dry, resetEnd bool) er
 	}
 	defer client.Close()
 	if err := client.Health(ctx); err != nil {
-		return fmt.Errorf("ravatar health: %w", err)
+		return fmt.Errorf("gaksi health: %w", err)
 	}
 	debuglog.Debugf("play health ok")
 	player, err := audio.NewPlayer(pcm)
@@ -209,7 +209,7 @@ func cmdPlan(ctx context.Context, args []string) error {
 	text := fs.String("text", "", "script text")
 	audioPath := fs.String("audio", "", "audio path")
 	out := fs.String("o", "", "output cue sheet")
-	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
+	addr := fs.String("addr", defaultAddr(), "Gaksi gRPC address")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -319,14 +319,14 @@ func cmdSheet(ctx context.Context, args []string) error {
 	voice := fs.String("voice", tts.DefaultVoice, "TTS voice")
 	speed := fs.Float64("speed", tts.DefaultSpeed, "TTS speed")
 	instructions := fs.String("instructions", "", "TTS style instructions")
-	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address stored in the sheet")
+	addr := fs.String("addr", defaultAddr(), "Gaksi gRPC address stored in the sheet")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	dir := *outDir
 	createdTemp := false
 	if dir == "" {
-		tmp, err := os.MkdirTemp("", "guppet-sheet-*")
+		tmp, err := os.MkdirTemp("", "gokdu-sheet-*")
 		if err != nil {
 			return err
 		}
@@ -480,7 +480,7 @@ func cmdSpeak(ctx context.Context, args []string) error {
 	voice := fs.String("voice", tts.DefaultVoice, "TTS voice")
 	speed := fs.Float64("speed", tts.DefaultSpeed, "TTS speed")
 	instructions := fs.String("instructions", "", "TTS style instructions")
-	addr := fs.String("addr", defaultAddr(), "Ravatar gRPC address")
+	addr := fs.String("addr", defaultAddr(), "Gaksi gRPC address")
 	noPlay := fs.Bool("no-play", false, "write audio and cue sheet without playing")
 	if err := fs.Parse(args); err != nil {
 		return err

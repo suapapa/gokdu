@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/suapapa/guppet/internal/debuglog"
-	"github.com/suapapa/guppet/internal/script"
+	"github.com/suapapa/gokdu/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/script"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	DefaultModel = "gpt-6.1-terra"
 )
 
-const systemPrompt = `You add Ravatar direction tags to a performance script.
+const systemPrompt = `You add Gaksi direction tags to a performance script.
 Return only the script text. Keep every spoken word and every punctuation mark. Insert tags; do not rewrite, translate, add, or remove spoken words.
 Allowed tags:
 - expressions: [normal], [smile], [smile:900], [tsun], [shy], [wink], [surprised], [angry], [sleepy]

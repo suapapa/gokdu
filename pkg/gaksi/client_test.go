@@ -1,4 +1,4 @@
-package ravatar
+package gaksi
 
 import (
 	"context"
@@ -9,31 +9,31 @@ import (
 	"testing"
 	"time"
 
-	"github.com/suapapa/ravatar/packages/go/ravatarv1"
+	"github.com/suapapa/gaksi/packages/go/gaksiv1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 )
 
 type fakeServer struct {
-	ravatarv1.UnimplementedRavatarServer
+	gaksiv1.UnimplementedGaksiServer
 	mu          sync.Mutex
-	healthResp  *ravatarv1.HealthResponse
+	healthResp  *gaksiv1.HealthResponse
 	lastAuth    string
-	exprReq     *ravatarv1.SetExpressionRequest
+	exprReq     *gaksiv1.SetExpressionRequest
 	motionName  string
-	pointerReq  *ravatarv1.SetPointerRequest
+	pointerReq  *gaksiv1.SetPointerRequest
 	charName    string
-	resetReqs   []*ravatarv1.ResetRequest
-	paramsReq   *ravatarv1.PatchParamsRequest
-	clearPins   *ravatarv1.ClearPinsRequest
-	partReq     *ravatarv1.SetPartVisibleRequest
-	windowReq   *ravatarv1.PatchWindowRequest
-	togglesReq  *ravatarv1.PatchTogglesRequest
-	settingsReq *ravatarv1.PatchSettingsRequest
-	talkReqs    []*ravatarv1.TalkRequest
-	talkFrames  []*ravatarv1.TalkFrame
-	watchStates []*ravatarv1.State
+	resetReqs   []*gaksiv1.ResetRequest
+	paramsReq   *gaksiv1.PatchParamsRequest
+	clearPins   *gaksiv1.ClearPinsRequest
+	partReq     *gaksiv1.SetPartVisibleRequest
+	windowReq   *gaksiv1.PatchWindowRequest
+	togglesReq  *gaksiv1.PatchTogglesRequest
+	settingsReq *gaksiv1.PatchSettingsRequest
+	talkReqs    []*gaksiv1.TalkRequest
+	talkFrames  []*gaksiv1.TalkFrame
+	watchStates []*gaksiv1.State
 }
 
 func (s *fakeServer) recordAuth(ctx context.Context) {
@@ -48,13 +48,13 @@ func (s *fakeServer) recordAuth(ctx context.Context) {
 	}
 }
 
-func (s *fakeServer) Health(_ context.Context, _ *ravatarv1.HealthRequest) (*ravatarv1.HealthResponse, error) {
+func (s *fakeServer) Health(_ context.Context, _ *gaksiv1.HealthRequest) (*gaksiv1.HealthResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.healthResp != nil {
 		return s.healthResp, nil
 	}
-	return &ravatarv1.HealthResponse{
+	return &gaksiv1.HealthResponse{
 		Status:    "ok",
 		Version:   "0.1.0",
 		Character: "go-gopher",
@@ -62,11 +62,11 @@ func (s *fakeServer) Health(_ context.Context, _ *ravatarv1.HealthRequest) (*rav
 	}, nil
 }
 
-func (s *fakeServer) GetState(ctx context.Context, _ *ravatarv1.GetStateRequest) (*ravatarv1.State, error) {
+func (s *fakeServer) GetState(ctx context.Context, _ *gaksiv1.GetStateRequest) (*gaksiv1.State, error) {
 	s.recordAuth(ctx)
 	react := "smile"
 	motion := "nod"
-	return &ravatarv1.State{
+	return &gaksiv1.State{
 		Character:    "go-gopher",
 		Language:     "ko",
 		Mode:         "follow",
@@ -77,17 +77,17 @@ func (s *fakeServer) GetState(ctx context.Context, _ *ravatarv1.GetStateRequest)
 		LiveTalkOpen: 0.4,
 		Fps:          60,
 		Pins:         map[string]float64{"ParamAngleX": 12},
-		Window:       &ravatarv1.WindowState{Width: 640, Height: 480, Zoom: 1.25},
-		Pointer:      &ravatarv1.Pointer{Kind: "normalized", Nx: 0.2, Ny: -0.1},
-		Settings:     &ravatarv1.RigSettings{Breath: 1, Physics: 1, Hair: 1, Wind: 0.2},
-		Auto:         &ravatarv1.AutoFlags{Blink: true, Breath: true, Idle: true, Physics: true},
+		Window:       &gaksiv1.WindowState{Width: 640, Height: 480, Zoom: 1.25},
+		Pointer:      &gaksiv1.Pointer{Kind: "normalized", Nx: 0.2, Ny: -0.1},
+		Settings:     &gaksiv1.RigSettings{Breath: 1, Physics: 1, Hair: 1, Wind: 0.2},
+		Auto:         &gaksiv1.AutoFlags{Blink: true, Breath: true, Idle: true, Physics: true},
 	}, nil
 }
 
-func (s *fakeServer) WatchState(req *ravatarv1.WatchStateRequest, stream ravatarv1.Ravatar_WatchStateServer) error {
+func (s *fakeServer) WatchState(req *gaksiv1.WatchStateRequest, stream gaksiv1.Gaksi_WatchStateServer) error {
 	s.recordAuth(stream.Context())
 	s.mu.Lock()
-	states := append([]*ravatarv1.State(nil), s.watchStates...)
+	states := append([]*gaksiv1.State(nil), s.watchStates...)
 	s.mu.Unlock()
 	for _, st := range states {
 		if err := stream.Send(st); err != nil {
@@ -98,124 +98,124 @@ func (s *fakeServer) WatchState(req *ravatarv1.WatchStateRequest, stream ravatar
 	return nil
 }
 
-func (s *fakeServer) ListCharacters(ctx context.Context, _ *ravatarv1.ListCharactersRequest) (*ravatarv1.ListCharactersResponse, error) {
+func (s *fakeServer) ListCharacters(ctx context.Context, _ *gaksiv1.ListCharactersRequest) (*gaksiv1.ListCharactersResponse, error) {
 	s.recordAuth(ctx)
 	ko := "고퍼"
 	en := "Go Gopher"
-	return &ravatarv1.ListCharactersResponse{
+	return &gaksiv1.ListCharactersResponse{
 		Active: "go-gopher",
-		Characters: []*ravatarv1.Character{
+		Characters: []*gaksiv1.Character{
 			{
 				Slug: "go-gopher",
 				Dir:  "/chars/go-gopher",
-				Name: &ravatarv1.LocalizedText{Ko: &ko, En: &en},
+				Name: &gaksiv1.LocalizedText{Ko: &ko, En: &en},
 			},
 		},
 	}, nil
 }
 
-func (s *fakeServer) SwitchCharacter(ctx context.Context, req *ravatarv1.SwitchCharacterRequest) (*ravatarv1.SwitchCharacterResponse, error) {
+func (s *fakeServer) SwitchCharacter(ctx context.Context, req *gaksiv1.SwitchCharacterRequest) (*gaksiv1.SwitchCharacterResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.charName = req.GetCharacter()
 	s.mu.Unlock()
-	return &ravatarv1.SwitchCharacterResponse{}, nil
+	return &gaksiv1.SwitchCharacterResponse{}, nil
 }
 
-func (s *fakeServer) SetExpression(ctx context.Context, req *ravatarv1.SetExpressionRequest) (*ravatarv1.SetExpressionResponse, error) {
+func (s *fakeServer) SetExpression(ctx context.Context, req *gaksiv1.SetExpressionRequest) (*gaksiv1.SetExpressionResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.exprReq = req
 	s.mu.Unlock()
-	return &ravatarv1.SetExpressionResponse{}, nil
+	return &gaksiv1.SetExpressionResponse{}, nil
 }
 
-func (s *fakeServer) PlayMotion(ctx context.Context, req *ravatarv1.PlayMotionRequest) (*ravatarv1.PlayMotionResponse, error) {
+func (s *fakeServer) PlayMotion(ctx context.Context, req *gaksiv1.PlayMotionRequest) (*gaksiv1.PlayMotionResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.motionName = req.GetName()
 	s.mu.Unlock()
-	return &ravatarv1.PlayMotionResponse{}, nil
+	return &gaksiv1.PlayMotionResponse{}, nil
 }
 
-func (s *fakeServer) SetPointer(ctx context.Context, req *ravatarv1.SetPointerRequest) (*ravatarv1.SetPointerResponse, error) {
+func (s *fakeServer) SetPointer(ctx context.Context, req *gaksiv1.SetPointerRequest) (*gaksiv1.SetPointerResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.pointerReq = req
 	s.mu.Unlock()
-	return &ravatarv1.SetPointerResponse{}, nil
+	return &gaksiv1.SetPointerResponse{}, nil
 }
 
-func (s *fakeServer) Reset(ctx context.Context, req *ravatarv1.ResetRequest) (*ravatarv1.State, error) {
+func (s *fakeServer) Reset(ctx context.Context, req *gaksiv1.ResetRequest) (*gaksiv1.State, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.resetReqs = append(s.resetReqs, req)
 	s.mu.Unlock()
-	return &ravatarv1.State{Character: "go-gopher"}, nil
+	return &gaksiv1.State{Character: "go-gopher"}, nil
 }
 
-func (s *fakeServer) PatchParams(ctx context.Context, req *ravatarv1.PatchParamsRequest) (*ravatarv1.PatchParamsResponse, error) {
+func (s *fakeServer) PatchParams(ctx context.Context, req *gaksiv1.PatchParamsRequest) (*gaksiv1.PatchParamsResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.paramsReq = req
 	s.mu.Unlock()
-	return &ravatarv1.PatchParamsResponse{}, nil
+	return &gaksiv1.PatchParamsResponse{}, nil
 }
 
-func (s *fakeServer) ClearPins(ctx context.Context, req *ravatarv1.ClearPinsRequest) (*ravatarv1.ClearPinsResponse, error) {
+func (s *fakeServer) ClearPins(ctx context.Context, req *gaksiv1.ClearPinsRequest) (*gaksiv1.ClearPinsResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.clearPins = req
 	s.mu.Unlock()
-	return &ravatarv1.ClearPinsResponse{}, nil
+	return &gaksiv1.ClearPinsResponse{}, nil
 }
 
-func (s *fakeServer) SetPartVisible(ctx context.Context, req *ravatarv1.SetPartVisibleRequest) (*ravatarv1.SetPartVisibleResponse, error) {
+func (s *fakeServer) SetPartVisible(ctx context.Context, req *gaksiv1.SetPartVisibleRequest) (*gaksiv1.SetPartVisibleResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.partReq = req
 	s.mu.Unlock()
-	return &ravatarv1.SetPartVisibleResponse{}, nil
+	return &gaksiv1.SetPartVisibleResponse{}, nil
 }
 
-func (s *fakeServer) PatchWindow(ctx context.Context, req *ravatarv1.PatchWindowRequest) (*ravatarv1.WindowState, error) {
+func (s *fakeServer) PatchWindow(ctx context.Context, req *gaksiv1.PatchWindowRequest) (*gaksiv1.WindowState, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.windowReq = req
 	s.mu.Unlock()
-	return &ravatarv1.WindowState{}, nil
+	return &gaksiv1.WindowState{}, nil
 }
 
-func (s *fakeServer) PatchToggles(ctx context.Context, req *ravatarv1.PatchTogglesRequest) (*ravatarv1.PatchTogglesResponse, error) {
+func (s *fakeServer) PatchToggles(ctx context.Context, req *gaksiv1.PatchTogglesRequest) (*gaksiv1.PatchTogglesResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.togglesReq = req
 	s.mu.Unlock()
-	return &ravatarv1.PatchTogglesResponse{}, nil
+	return &gaksiv1.PatchTogglesResponse{}, nil
 }
 
-func (s *fakeServer) PatchSettings(ctx context.Context, req *ravatarv1.PatchSettingsRequest) (*ravatarv1.PatchSettingsResponse, error) {
+func (s *fakeServer) PatchSettings(ctx context.Context, req *gaksiv1.PatchSettingsRequest) (*gaksiv1.PatchSettingsResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.settingsReq = req
 	s.mu.Unlock()
-	return &ravatarv1.PatchSettingsResponse{}, nil
+	return &gaksiv1.PatchSettingsResponse{}, nil
 }
 
-func (s *fakeServer) Talk(ctx context.Context, req *ravatarv1.TalkRequest) (*ravatarv1.TalkResponse, error) {
+func (s *fakeServer) Talk(ctx context.Context, req *gaksiv1.TalkRequest) (*gaksiv1.TalkResponse, error) {
 	s.recordAuth(ctx)
 	s.mu.Lock()
 	s.talkReqs = append(s.talkReqs, req)
 	s.mu.Unlock()
-	return &ravatarv1.TalkResponse{}, nil
+	return &gaksiv1.TalkResponse{}, nil
 }
 
-func (s *fakeServer) StreamTalk(stream ravatarv1.Ravatar_StreamTalkServer) error {
+func (s *fakeServer) StreamTalk(stream gaksiv1.Gaksi_StreamTalkServer) error {
 	s.recordAuth(stream.Context())
 	for {
 		frame, err := stream.Recv()
 		if err == io.EOF {
-			return stream.SendAndClose(&ravatarv1.TalkResponse{})
+			return stream.SendAndClose(&gaksiv1.TalkResponse{})
 		}
 		if err != nil {
 			return err
@@ -230,7 +230,7 @@ func dialTestServer(t *testing.T, srv *fakeServer, opts ...Option) *Client {
 	t.Helper()
 	lis := bufconn.Listen(1024 * 1024)
 	gs := grpc.NewServer()
-	ravatarv1.RegisterRavatarServer(gs, srv)
+	gaksiv1.RegisterGaksiServer(gs, srv)
 	go func() {
 		_ = gs.Serve(lis)
 	}()
@@ -252,9 +252,9 @@ func dialTestServer(t *testing.T, srv *fakeServer, opts ...Option) *Client {
 }
 
 func TestHealthStateCharactersAndAuth(t *testing.T) {
-	t.Setenv("RAVATAR_API_TOKEN", "env-token")
+	t.Setenv("GAKSI_API_TOKEN", "env-token")
 	srv := &fakeServer{
-		watchStates: []*ravatarv1.State{
+		watchStates: []*gaksiv1.State{
 			{Character: "go-gopher", Expr: "normal"},
 			{Character: "go-gopher", Expr: "smile"},
 		},
@@ -317,10 +317,10 @@ func TestHealthStateCharactersAndAuth(t *testing.T) {
 }
 
 func TestHealthNonOKReturnsError(t *testing.T) {
-	srv := &fakeServer{healthResp: &ravatarv1.HealthResponse{Status: "starting"}}
+	srv := &fakeServer{healthResp: &gaksiv1.HealthResponse{Status: "starting"}}
 	client := dialTestServer(t, srv, WithToken(""))
 	err := client.Health(context.Background())
-	if err == nil || err.Error() != `ravatar health status "starting"` {
+	if err == nil || err.Error() != `gaksi health status "starting"` {
 		t.Fatalf("Health err = %v", err)
 	}
 }
@@ -503,7 +503,7 @@ func TestLipControlsAndStreaming(t *testing.T) {
 	}
 
 	srv.mu.Lock()
-	frames := append([]*ravatarv1.TalkFrame(nil), srv.talkFrames...)
+	frames := append([]*gaksiv1.TalkFrame(nil), srv.talkFrames...)
 	auth := srv.lastAuth
 	srv.talkFrames = nil
 	srv.mu.Unlock()

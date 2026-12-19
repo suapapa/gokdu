@@ -2,7 +2,7 @@
 .env.*
 !.env.example
 
-/guppet
+/gokdu
 /bin/
 /dist/
 /work/
@@ -13,5 +13,5 @@ output.mp3
 .DS_Store
 
 _showcase/
-*.guppet
+*.gokdu
 _demo/

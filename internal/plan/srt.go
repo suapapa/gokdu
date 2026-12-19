@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/cue"
-	"github.com/suapapa/guppet/internal/debuglog"
-	"github.com/suapapa/guppet/internal/srt"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/cue"
+	"github.com/suapapa/gokdu/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/srt"
 )
 
 // Director places expression and motion cues for a subtitle timeline.

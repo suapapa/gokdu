@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record the Ravatar window while guppet speak or play runs."""
+"""Record the Gaksi window while gokdu speak or play runs."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ FACE_H = 200
 
 
 def die(message: str, code: int = 1) -> None:
-    print(f"record-ravatar: {message}", file=sys.stderr)
+    print(f"record-gaksi: {message}", file=sys.stderr)
     raise SystemExit(code)
 
 
@@ -80,11 +80,11 @@ def drop_flag(args: list[str], name: str) -> list[str]:
 
 
 def ensure_binary(root: Path) -> Path:
-    binary = root / "bin" / "guppet"
+    binary = root / "bin" / "gokdu"
     if binary.is_file() and os.access(binary, os.X_OK):
         return binary
     built = run(
-        ["go", "build", "-o", str(binary), "./cmd/guppet"],
+        ["go", "build", "-o", str(binary), "./cmd/gokdu"],
         cwd=root,
         capture_output=True,
     )
@@ -124,7 +124,7 @@ guard let info = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String:
 var matches: [[String: Any]] = []
 for w in info {
   let owner = w[kCGWindowOwnerName as String] as? String ?? ""
-  if owner.lowercased() != "ravatar" {
+  if owner.lowercased() != "gaksi" {
     continue
   }
   let name = w[kCGWindowName as String] as? String ?? ""
@@ -153,11 +153,11 @@ exit(2)
 """
     found = run(["swift", "-e", script], capture_output=True)
     if found.returncode != 0 or not found.stdout.strip():
-        die("Ravatar window not found")
+        die("Gaksi window not found")
     try:
         candidates = json.loads(found.stdout)
     except json.JSONDecodeError:
-        die("Ravatar window not found")
+        die("Gaksi window not found")
 
     pids = {int(w.get("pid", 0)) for w in candidates if int(w.get("pid", 0)) > 0}
     args_by_pid = process_args(pids)
@@ -175,12 +175,12 @@ exit(2)
         usable.append(w)
 
     if not usable:
-        die("Ravatar window not found")
+        die("Gaksi window not found")
 
     chosen = max(
         usable,
         key=lambda w: (
-            1 if w.get("name") == "Ravatar" else 0,
+            1 if w.get("name") == "Gaksi" else 0,
             float(w.get("width", 0)) * float(w.get("height", 0)),
         ),
     )
@@ -497,10 +497,10 @@ def main(argv: list[str]) -> None:
         need(tool)
 
     args = list(argv)
-    if args and Path(args[0]).name in ("guppet", "guppet.exe"):
+    if args and Path(args[0]).name in ("gokdu", "gokdu.exe"):
         args = args[1:]
     if not args or args[0] not in ("speak", "play"):
-        die("usage: record-ravatar.py speak|play [flags] [--out FILE]")
+        die("usage: record-gaksi.py speak|play [flags] [--out FILE]")
 
     command = args[0]
     flags, out_arg = strip_out(args[1:])
@@ -517,7 +517,7 @@ def main(argv: list[str]) -> None:
         health_cmd.extend(["--addr", addr])
     health = run(health_cmd, cwd=root, capture_output=True)
     if health.returncode != 0:
-        die((health.stderr or health.stdout).strip() or "Ravatar health check failed")
+        die((health.stderr or health.stdout).strip() or "Gaksi health check failed")
 
     window_id = find_window()
 
@@ -565,7 +565,7 @@ def main(argv: list[str]) -> None:
     if not dest.is_absolute():
         dest = root / dest
 
-    with tempfile.TemporaryDirectory(prefix="record-ravatar-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="record-gaksi-") as tmp:
         raw = Path(tmp) / "avatar-raw.mov"
         record_and_play(window_id, raw, play_cmd, root)
         audio_start = align_audio(raw, audio, cues)

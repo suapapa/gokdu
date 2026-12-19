@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/cue"
 )
 
 func writeTestWAV(t *testing.T, dir string) string {

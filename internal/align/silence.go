@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/suapapa/guppet/internal/audio"
+	"github.com/suapapa/gokdu/internal/audio"
 )
 
 // Region is a voiced span of audio.

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/suapapa/guppet/internal/srt"
+	"github.com/suapapa/gokdu/internal/srt"
 )
 
 func TestDirectCuesReadsJSON(t *testing.T) {

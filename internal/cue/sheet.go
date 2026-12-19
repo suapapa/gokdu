@@ -47,7 +47,7 @@ type Audio struct {
 	DurationMS int64  `json:"duration_ms,omitempty" yaml:"duration_ms,omitempty"`
 }
 
-// Avatar selects the Ravatar target.
+// Avatar selects the Gaksi target.
 type Avatar struct {
 	Addr      string `json:"addr,omitempty" yaml:"addr,omitempty"`
 	Character string `json:"character,omitempty" yaml:"character,omitempty"`

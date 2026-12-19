@@ -1,4 +1,4 @@
-// Package doctor checks whether Ravatar, OpenAI, TTS, and recording prerequisites are ready.
+// Package doctor checks whether Gaksi, OpenAI, TTS, and recording prerequisites are ready.
 package doctor
 
 import (
@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/suapapa/guppet/internal/avatar"
-	"github.com/suapapa/guppet/internal/direct"
-	"github.com/suapapa/guppet/internal/tts"
+	"github.com/suapapa/gokdu/internal/avatar"
+	"github.com/suapapa/gokdu/internal/direct"
+	"github.com/suapapa/gokdu/internal/tts"
 )
 
 // Status represents the outcome of a single diagnostic check.
@@ -34,7 +34,7 @@ const (
 
 const defaultTimeout = 5 * time.Second
 
-var recorderRelPath = filepath.Join("skills", "record-ravatar", "scripts", "record-ravatar.py")
+var recorderRelPath = filepath.Join("skills", "record-gaksi", "scripts", "record-gaksi.py")
 
 var requiredRecordTools = []string{"python3", "screencapture", "ffmpeg", "ffprobe", "swift"}
 
@@ -90,8 +90,8 @@ type Options struct {
 	Timeout  time.Duration
 }
 
-// RavatarInfo holds details returned by a healthy Ravatar gRPC server.
-type RavatarInfo struct {
+// GaksiInfo holds details returned by a healthy Gaksi gRPC server.
+type GaksiInfo struct {
 	Addr      string
 	Status    string
 	Version   string
@@ -102,7 +102,7 @@ type RavatarInfo struct {
 
 // Runner executes doctor checks using injectable probes for testing.
 type Runner struct {
-	CheckRavatar      func(ctx context.Context, addr string) (RavatarInfo, error)
+	CheckGaksi        func(ctx context.Context, addr string) (GaksiInfo, error)
 	CheckOpenAI       func(ctx context.Context, client *direct.Client) error
 	CheckTTS          func(ctx context.Context, rawURL string) error
 	LookPath          func(file string) (string, error)
@@ -116,7 +116,7 @@ type Runner struct {
 // Run executes all diagnostic checks with default probes.
 func Run(ctx context.Context, opts Options) Report {
 	r := Runner{
-		CheckRavatar:      defaultCheckRavatar,
+		CheckGaksi:        defaultCheckGaksi,
 		CheckOpenAI:       defaultCheckOpenAI,
 		CheckTTS:          defaultCheckTTS,
 		LookPath:          exec.LookPath,
@@ -136,14 +136,14 @@ func (r Runner) Run(ctx context.Context, opts Options) Report {
 		timeout = defaultTimeout
 	}
 
-	ravatarCheck, headless := r.runRavatar(ctx, opts.Addr, timeout)
+	gaksiCheck, headless := r.runGaksi(ctx, opts.Addr, timeout)
 	openaiCheck := r.runOpenAI(ctx, timeout)
 	ttsCheck := r.runTTS(ctx, timeout)
 	recordCheck := r.runRecord(ctx, opts.RepoRoot, headless, timeout)
 
 	return Report{
 		Checks: []Check{
-			ravatarCheck,
+			gaksiCheck,
 			openaiCheck,
 			ttsCheck,
 			recordCheck,
@@ -179,17 +179,17 @@ func (r Runner) goos() string {
 	return runtime.GOOS
 }
 
-func (r Runner) runRavatar(ctx context.Context, addr string, timeout time.Duration) (Check, *bool) {
+func (r Runner) runGaksi(ctx context.Context, addr string, timeout time.Duration) (Check, *bool) {
 	addr = strings.TrimSpace(addr)
 	if addr == "" {
-		addr = strings.TrimSpace(r.getenv("GUPPET_RAVARTAR_ADDR"))
+		addr = strings.TrimSpace(r.getenv("GOKDU_GAKSI_ADDR"))
 	}
 	if addr == "" {
 		addr = avatar.DefaultAddr
 	}
-	checkFn := r.CheckRavatar
+	checkFn := r.CheckGaksi
 	if checkFn == nil {
-		checkFn = defaultCheckRavatar
+		checkFn = defaultCheckGaksi
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -204,24 +204,24 @@ func (r Runner) runRavatar(ctx context.Context, addr string, timeout time.Durati
 		headless = &h
 	}
 	if err != nil {
-		hint := fmt.Sprintf("start Ravatar with gRPC listening on %s (or set --addr / GUPPET_RAVARTAR_ADDR)", addr)
+		hint := fmt.Sprintf("start Gaksi with gRPC listening on %s (or set --addr / GOKDU_GAKSI_ADDR)", addr)
 		lower := strings.ToLower(err.Error())
 		if strings.Contains(lower, "unauthenticated") || strings.Contains(lower, "permission") || strings.Contains(lower, "token") {
-			hint = "check RAVATAR_API_TOKEN or start Ravatar without token auth"
+			hint = "check GAKSI_API_TOKEN or start Gaksi without token auth"
 		}
 		return Check{
-			Name:   "ravatar",
+			Name:   "gaksi",
 			Status: StatusFail,
 			Detail: fmt.Sprintf("addr=%s error=%v", info.Addr, err),
 			Hint:   hint,
 		}, headless
 	}
 	detail := fmt.Sprintf("addr=%s status=%s version=%s character=%s headless=%v", info.Addr, info.Status, info.Version, info.Character, info.Headless)
-	if info.HasToken || strings.TrimSpace(r.getenv("RAVATAR_API_TOKEN")) != "" {
+	if info.HasToken || strings.TrimSpace(r.getenv("GAKSI_API_TOKEN")) != "" {
 		detail += " token=set"
 	}
 	return Check{
-		Name:   "ravatar",
+		Name:   "gaksi",
 		Status: StatusOK,
 		Detail: detail,
 	}, headless
@@ -310,7 +310,7 @@ func (r Runner) runTTS(ctx context.Context, timeout time.Duration) Check {
 		}
 		var hints []string
 		if !hasKey {
-			hints = append(hints, "set TTS_API_KEY in .env for `guppet speak` and `guppet sheet`")
+			hints = append(hints, "set TTS_API_KEY in .env for `gokdu speak` and `gokdu sheet`")
 		}
 		if reachErr != nil {
 			hints = append(hints, fmt.Sprintf("check network/TLS connectivity to %s", tts.DefaultURL))
@@ -329,7 +329,7 @@ func (r Runner) runTTS(ctx context.Context, timeout time.Duration) Check {
 	}
 }
 
-func (r Runner) runRecord(ctx context.Context, repoRoot string, ravatarHeadless *bool, timeout time.Duration) Check {
+func (r Runner) runRecord(ctx context.Context, repoRoot string, gaksiHeadless *bool, timeout time.Duration) Check {
 	if goOS := r.goos(); goOS != "darwin" {
 		return Check{
 			Name:   "record",
@@ -386,7 +386,7 @@ func (r Runner) runRecord(ctx context.Context, repoRoot string, ravatarHeadless 
 				argsByPID, _ = argsFn(argsCtx, pids)
 				argsCancel()
 			}
-			w, ok := selectRavatarWindow(probe.Windows, argsByPID)
+			w, ok := selectGaksiWindow(probe.Windows, argsByPID)
 			if ok {
 				win = w
 			}
@@ -417,8 +417,8 @@ func (r Runner) runRecord(ctx context.Context, repoRoot string, ravatarHeadless 
 		windowSummary = "unknown"
 	case win != nil:
 		windowSummary = fmt.Sprintf("id=%d size=%.0fx%.0f title=%q", win.ID, win.Width, win.Height, win.Name)
-	case ravatarHeadless != nil && *ravatarHeadless:
-		windowSummary = "missing (ravatar headless=true)"
+	case gaksiHeadless != nil && *gaksiHeadless:
+		windowSummary = "missing (gaksi headless=true)"
 	default:
 		windowSummary = "missing"
 	}
@@ -451,10 +451,10 @@ func (r Runner) runRecord(ctx context.Context, repoRoot string, ravatarHeadless 
 		hints = append(hints, "grant Screen Recording permission in System Settings -> Privacy & Security -> Screen Recording")
 	}
 	if hasSwift && probeErr == nil && win == nil {
-		if ravatarHeadless != nil && *ravatarHeadless {
-			hints = append(hints, "Ravatar is running headless; restart it with a visible window")
+		if gaksiHeadless != nil && *gaksiHeadless {
+			hints = append(hints, "Gaksi is running headless; restart it with a visible window")
 		} else {
-			hints = append(hints, "open a visible on-screen Ravatar window (not minimized or hidden)")
+			hints = append(hints, "open a visible on-screen Gaksi window (not minimized or hidden)")
 		}
 	}
 
@@ -466,19 +466,19 @@ func (r Runner) runRecord(ctx context.Context, repoRoot string, ravatarHeadless 
 	}
 }
 
-func defaultCheckRavatar(ctx context.Context, addr string) (RavatarInfo, error) {
-	hasToken := strings.TrimSpace(os.Getenv("RAVATAR_API_TOKEN")) != ""
+func defaultCheckGaksi(ctx context.Context, addr string) (GaksiInfo, error) {
+	hasToken := strings.TrimSpace(os.Getenv("GAKSI_API_TOKEN")) != ""
 	client, err := avatar.Dial(ctx, addr)
 	if err != nil {
-		return RavatarInfo{Addr: addr, HasToken: hasToken}, err
+		return GaksiInfo{Addr: addr, HasToken: hasToken}, err
 	}
 	defer client.Close()
 
 	h, err := client.Info(ctx)
 	if err != nil {
-		return RavatarInfo{Addr: addr, HasToken: hasToken}, err
+		return GaksiInfo{Addr: addr, HasToken: hasToken}, err
 	}
-	info := RavatarInfo{
+	info := GaksiInfo{
 		Addr:      addr,
 		Status:    h.Status,
 		Version:   h.Version,
@@ -487,7 +487,7 @@ func defaultCheckRavatar(ctx context.Context, addr string) (RavatarInfo, error) 
 		HasToken:  hasToken,
 	}
 	if h.Status != "ok" {
-		return info, fmt.Errorf("ravatar health status %q", h.Status)
+		return info, fmt.Errorf("gaksi health status %q", h.Status)
 	}
 	if _, err := client.State(ctx); err != nil {
 		return info, fmt.Errorf("state check: %w", err)

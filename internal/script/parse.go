@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/gokdu/internal/cue"
 )
 
 // Tag is a direction marker placed in the spoken text.

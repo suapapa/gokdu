@@ -9,28 +9,28 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/suapapa/guppet/internal/direct"
+	"github.com/suapapa/gokdu/internal/direct"
 )
 
 func okRunner(t *testing.T, env map[string]string) Runner {
 	t.Helper()
 	repo := t.TempDir()
-	scriptDir := filepath.Join(repo, "skills", "record-ravatar", "scripts")
+	scriptDir := filepath.Join(repo, "skills", "record-gaksi", "scripts")
 	if err := os.MkdirAll(scriptDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(scriptDir, "record-ravatar.py"), []byte("#!/usr/bin/env python3\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(scriptDir, "record-gaksi.py"), []byte("#!/usr/bin/env python3\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return Runner{
-		CheckRavatar: func(ctx context.Context, addr string) (RavatarInfo, error) {
-			return RavatarInfo{
+		CheckGaksi: func(ctx context.Context, addr string) (GaksiInfo, error) {
+			return GaksiInfo{
 				Addr:      addr,
 				Status:    "ok",
 				Version:   "0.1.0",
 				Character: "go-gopher",
 				Headless:  false,
-				HasToken:  env["RAVATAR_API_TOKEN"] != "",
+				HasToken:  env["GAKSI_API_TOKEN"] != "",
 			}, nil
 		},
 		CheckOpenAI: func(ctx context.Context, client *direct.Client) error {
@@ -47,12 +47,12 @@ func okRunner(t *testing.T, env map[string]string) Runner {
 			return MacProbeResult{
 				ScreenCaptureAccess: true,
 				Windows: []macWindow{
-					{ID: 42, PID: 1001, Owner: "ravatar", Name: "Ravatar", Width: 800, Height: 600},
+					{ID: 42, PID: 1001, Owner: "gaksi", Name: "Gaksi", Width: 800, Height: 600},
 				},
 			}, nil
 		},
 		ProcessArgs: func(ctx context.Context, pids []int) (map[int][]string, error) {
-			return map[int][]string{1001: {"./ravatar"}}, nil
+			return map[int][]string{1001: {"./gaksi"}}, nil
 		},
 		GOOS: "darwin",
 		Getenv: func(k string) string {
@@ -63,9 +63,9 @@ func okRunner(t *testing.T, env map[string]string) Runner {
 
 func TestRunnerAllOKAndNoSecretLeak(t *testing.T) {
 	env := map[string]string{
-		"OPENAI_APIKEY":     "secret-openai-xyz",
-		"TTS_API_KEY":       "secret-tts-xyz",
-		"RAVATAR_API_TOKEN": "secret-ravatar-xyz",
+		"OPENAI_APIKEY":   "secret-openai-xyz",
+		"TTS_API_KEY":     "secret-tts-xyz",
+		"GAKSI_API_TOKEN": "secret-gaksi-xyz",
 	}
 	runner := okRunner(t, env)
 	repo := t.TempDir()
@@ -87,12 +87,12 @@ func TestRunnerAllOKAndNoSecretLeak(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, secret := range []string{"secret-openai-xyz", "secret-tts-xyz", "secret-ravatar-xyz"} {
+	for _, secret := range []string{"secret-openai-xyz", "secret-tts-xyz", "secret-gaksi-xyz"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("report leaked secret %q:\n%s", secret, out)
 		}
 	}
-	for _, want := range []string{"[OK]", "ravatar", "openai", "https://api.openai.com/v1 (default)", "gpt-6.1-terra (default)", "tts", "record"} {
+	for _, want := range []string{"[OK]", "gaksi", "openai", "https://api.openai.com/v1 (default)", "gpt-6.1-terra (default)", "tts", "record"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected %q in output:\n%s", want, out)
 		}
@@ -107,15 +107,15 @@ func TestRunnerIndividualFailures(t *testing.T) {
 		}
 	}
 
-	t.Run("ravatar down", func(t *testing.T) {
+	t.Run("gaksi down", func(t *testing.T) {
 		env := baseEnv()
 		r := okRunner(t, env)
-		r.CheckRavatar = func(ctx context.Context, addr string) (RavatarInfo, error) {
-			return RavatarInfo{Addr: addr}, errors.New("connection refused")
+		r.CheckGaksi = func(ctx context.Context, addr string) (GaksiInfo, error) {
+			return GaksiInfo{Addr: addr}, errors.New("connection refused")
 		}
 		rep := r.Run(context.Background(), Options{})
 		if rep.OK() || rep.Checks[0].Status != StatusFail {
-			t.Fatalf("expected ravatar failure, got %+v", rep.Checks[0])
+			t.Fatalf("expected gaksi failure, got %+v", rep.Checks[0])
 		}
 	})
 
@@ -153,8 +153,8 @@ func TestRunnerIndividualFailures(t *testing.T) {
 	t.Run("record headless hint", func(t *testing.T) {
 		env := baseEnv()
 		r := okRunner(t, env)
-		r.CheckRavatar = func(ctx context.Context, addr string) (RavatarInfo, error) {
-			return RavatarInfo{Addr: addr, Status: "ok", Version: "0.1.0", Character: "go-gopher", Headless: true}, nil
+		r.CheckGaksi = func(ctx context.Context, addr string) (GaksiInfo, error) {
+			return GaksiInfo{Addr: addr, Status: "ok", Version: "0.1.0", Character: "go-gopher", Headless: true}, nil
 		}
 		r.ProbeMacRecording = func(ctx context.Context) (MacProbeResult, error) {
 			return MacProbeResult{ScreenCaptureAccess: false, Windows: nil}, nil
@@ -197,32 +197,32 @@ func TestRunnerIndividualFailures(t *testing.T) {
 	})
 }
 
-func TestSelectRavatarWindow(t *testing.T) {
+func TestSelectGaksiWindow(t *testing.T) {
 	windows := []macWindow{
-		{ID: 0, PID: 10, Name: "Ravatar", Width: 800, Height: 600},
-		{ID: 1, PID: 11, Name: "Ravatar", Width: 50, Height: 50},
-		{ID: 2, PID: 12, Name: "Ravatar", Width: 900, Height: 900},
+		{ID: 0, PID: 10, Name: "Gaksi", Width: 800, Height: 600},
+		{ID: 1, PID: 11, Name: "Gaksi", Width: 50, Height: 50},
+		{ID: 2, PID: 12, Name: "Gaksi", Width: 900, Height: 900},
 		{ID: 3, PID: 13, Name: "Other", Width: 1200, Height: 1200},
-		{ID: 4, PID: 14, Name: "Ravatar", Width: 400, Height: 400},
-		{ID: 5, PID: 15, Name: "Ravatar", Width: 600, Height: 500},
+		{ID: 4, PID: 14, Name: "Gaksi", Width: 400, Height: 400},
+		{ID: 5, PID: 15, Name: "Gaksi", Width: 600, Height: 500},
 	}
 	argsByPID := map[int][]string{
-		12: {"./ravatar", "--ui-panel"},
-		13: {"./ravatar"},
-		14: {"./ravatar"},
-		15: {"./ravatar"},
+		12: {"./gaksi", "--ui-panel"},
+		13: {"./gaksi"},
+		14: {"./gaksi"},
+		15: {"./gaksi"},
 	}
 
-	got, ok := selectRavatarWindow(windows, argsByPID)
+	got, ok := selectGaksiWindow(windows, argsByPID)
 	if !ok || got == nil {
 		t.Fatal("expected a usable window")
 	}
 	if got.ID != 5 {
-		t.Fatalf("expected window ID 5 (titled Ravatar with largest area excluding ui-panel), got %+v", got)
+		t.Fatalf("expected window ID 5 (titled Gaksi with largest area excluding ui-panel), got %+v", got)
 	}
 
-	// Without any "Ravatar" titled window, largest usable area wins.
-	got2, ok2 := selectRavatarWindow([]macWindow{
+	// Without any "Gaksi" titled window, largest usable area wins.
+	got2, ok2 := selectGaksiWindow([]macWindow{
 		{ID: 3, PID: 13, Name: "Other", Width: 500, Height: 400},
 		{ID: 6, PID: 16, Name: "Sub", Width: 700, Height: 600},
 	}, nil)
@@ -230,13 +230,13 @@ func TestSelectRavatarWindow(t *testing.T) {
 		t.Fatalf("expected largest area window ID 6, got %+v", got2)
 	}
 
-	if w, ok := selectRavatarWindow([]macWindow{{ID: 2, PID: 12, Name: "Ravatar", Width: 800, Height: 600}}, argsByPID); ok || w != nil {
+	if w, ok := selectGaksiWindow([]macWindow{{ID: 2, PID: 12, Name: "Gaksi", Width: 800, Height: 600}}, argsByPID); ok || w != nil {
 		t.Fatalf("expected --ui-panel window to be excluded, got %+v", w)
 	}
 }
 
 func TestParsePSArgs(t *testing.T) {
-	got := parsePSArgs("  123 ./ravatar --grpc-bind 127.0.0.1:7781\n  456 ./ravatar --ui-panel \n")
+	got := parsePSArgs("  123 ./gaksi --grpc-bind 127.0.0.1:7781\n  456 ./gaksi --ui-panel \n")
 	if len(got) != 2 {
 		t.Fatalf("got %+v", got)
 	}

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/cue"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/cue"
 )
 
 func TestRulesPlanPlacesTags(t *testing.T) {

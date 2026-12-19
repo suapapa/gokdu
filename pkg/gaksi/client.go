@@ -1,5 +1,5 @@
-// Package ravatar provides an ergonomic Go client for controlling a running Ravatar instance over gRPC.
-package ravatar
+// Package gaksi provides an ergonomic Go client for controlling a running Gaksi instance over gRPC.
+package gaksi
 
 import (
 	"context"
@@ -10,16 +10,16 @@ import (
 	"strings"
 	"time"
 
-	ravatarclient "github.com/suapapa/ravatar/packages/go"
-	"github.com/suapapa/ravatar/packages/go/ravatarv1"
+	gaksiclient "github.com/suapapa/gaksi/packages/go"
+	"github.com/suapapa/gaksi/packages/go/gaksiv1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
 
-// DefaultAddr is the default local Ravatar gRPC address.
-const DefaultAddr = ravatarclient.DefaultAddr
+// DefaultAddr is the default local Gaksi gRPC address.
+const DefaultAddr = gaksiclient.DefaultAddr
 
-// Known Ravatar expression names.
+// Known Gaksi expression names.
 const (
 	ExprNormal    = "normal"
 	ExprSmile     = "smile"
@@ -31,7 +31,7 @@ const (
 	ExprSleepy    = "sleepy"
 )
 
-// Known Ravatar one-shot motion names.
+// Known Gaksi one-shot motion names.
 const (
 	MotionNod    = "nod"
 	MotionTilt   = "tilt"
@@ -40,7 +40,7 @@ const (
 	MotionTalk   = "talk"
 )
 
-// Health describes the running Ravatar server identity and readiness.
+// Health describes the running Gaksi server identity and readiness.
 type Health struct {
 	Status    string
 	Version   string
@@ -74,7 +74,7 @@ type Character struct {
 	Intro LocalizedText
 }
 
-// WindowState describes the Ravatar window and camera viewport.
+// WindowState describes the Gaksi window and camera viewport.
 type WindowState struct {
 	TransparentOverlay bool
 	ClickThrough       bool
@@ -119,7 +119,7 @@ type AutoFlags struct {
 	Physics bool
 }
 
-// State is a snapshot of the live Ravatar rig and window.
+// State is a snapshot of the live Gaksi rig and window.
 type State struct {
 	Character    string
 	Language     string
@@ -165,14 +165,14 @@ func WithDialOptions(opts ...grpc.DialOption) Option {
 	}
 }
 
-// Client controls a running Ravatar instance over gRPC.
+// Client controls a running Gaksi instance over gRPC.
 type Client struct {
-	raw   *ravatarclient.Client
+	raw   *gaksiclient.Client
 	token string
 }
 
-// Dial connects to a Ravatar gRPC server. An empty address uses DefaultAddr.
-// Unless WithToken is given, RAVATAR_API_TOKEN is read from the environment.
+// Dial connects to a Gaksi gRPC server. An empty address uses DefaultAddr.
+// Unless WithToken is given, GAKSI_API_TOKEN is read from the environment.
 func Dial(ctx context.Context, addr string, opts ...Option) (*Client, error) {
 	if strings.TrimSpace(addr) == "" {
 		addr = DefaultAddr
@@ -187,14 +187,14 @@ func Dial(ctx context.Context, addr string, opts ...Option) (*Client, error) {
 	if !cfg.hasToken {
 		token = envToken()
 	}
-	var rawOpts []ravatarclient.Option
+	var rawOpts []gaksiclient.Option
 	if token != "" {
-		rawOpts = append(rawOpts, ravatarclient.WithToken(token))
+		rawOpts = append(rawOpts, gaksiclient.WithToken(token))
 	}
 	if len(cfg.dialOpts) > 0 {
-		rawOpts = append(rawOpts, ravatarclient.WithDialOptions(cfg.dialOpts...))
+		rawOpts = append(rawOpts, gaksiclient.WithDialOptions(cfg.dialOpts...))
 	}
-	raw, err := ravatarclient.Dial(ctx, addr, rawOpts...)
+	raw, err := gaksiclient.Dial(ctx, addr, rawOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +202,7 @@ func Dial(ctx context.Context, addr string, opts ...Option) (*Client, error) {
 }
 
 func envToken() string {
-	return strings.TrimSpace(os.Getenv("RAVATAR_API_TOKEN"))
+	return strings.TrimSpace(os.Getenv("GAKSI_API_TOKEN"))
 }
 
 // Close closes the underlying gRPC connection.
@@ -214,7 +214,7 @@ func (c *Client) Close() error {
 }
 
 // Raw returns the underlying generated-wrapper client for RPCs not covered by Client.
-func (c *Client) Raw() *ravatarclient.Client { return c.raw }
+func (c *Client) Raw() *gaksiclient.Client { return c.raw }
 
 // Info returns the server health metadata.
 func (c *Client) Info(ctx context.Context) (Health, error) {
@@ -237,7 +237,7 @@ func (c *Client) Health(ctx context.Context) error {
 		return err
 	}
 	if info.Status != "ok" {
-		return fmt.Errorf("ravatar health status %q", info.Status)
+		return fmt.Errorf("gaksi health status %q", info.Status)
 	}
 	return nil
 }
@@ -318,7 +318,7 @@ func (c *Client) outgoing(ctx context.Context) context.Context {
 	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+c.token)
 }
 
-func convertLocalized(t *ravatarv1.LocalizedText) LocalizedText {
+func convertLocalized(t *gaksiv1.LocalizedText) LocalizedText {
 	if t == nil {
 		return LocalizedText{}
 	}
@@ -330,7 +330,7 @@ func convertLocalized(t *ravatarv1.LocalizedText) LocalizedText {
 	}
 }
 
-func convertState(st *ravatarv1.State) State {
+func convertState(st *gaksiv1.State) State {
 	if st == nil {
 		return State{}
 	}

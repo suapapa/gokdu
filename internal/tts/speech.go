@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/suapapa/guppet/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/debuglog"
 )
 
 const (
 	// DefaultURL is the speech endpoint used by tts.sh.
 	DefaultURL = "https://llm.homin.dev/v1/audio/speech"
-	// DefaultVoice is the clone voice selected for guppet.
+	// DefaultVoice is the clone voice selected for gokdu.
 	DefaultVoice = "clone:Jia-1"
 	// DefaultSpeed matches tts.sh.
 	DefaultSpeed = 1.0

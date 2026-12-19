@@ -20,7 +20,7 @@ let info = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]]
 var matches: [[String: Any]] = []
 for w in info {
   let owner = w[kCGWindowOwnerName as String] as? String ?? ""
-  if owner.lowercased() != "ravatar" {
+  if owner.lowercased() != "gaksi" {
     continue
   }
   let name = w[kCGWindowName as String] as? String ?? ""
@@ -62,7 +62,7 @@ type macWindow struct {
 	Height float64 `json:"height"`
 }
 
-// MacProbeResult captures macOS screen capture permission and visible Ravatar windows.
+// MacProbeResult captures macOS screen capture permission and visible Gaksi windows.
 type MacProbeResult struct {
 	ScreenCaptureAccess bool        `json:"screen_capture_access"`
 	Windows             []macWindow `json:"windows"`
@@ -86,7 +86,7 @@ func defaultProbeMacRecording(ctx context.Context) (MacProbeResult, error) {
 func runSwiftProbeCmd(ctx context.Context, useTmpCache bool) ([]byte, error) {
 	args := make([]string, 0, 4)
 	if useTmpCache {
-		args = append(args, "-module-cache-path", "/tmp/guppet-swift-module-cache")
+		args = append(args, "-module-cache-path", "/tmp/gokdu-swift-module-cache")
 	}
 	args = append(args, "-e", swiftProbeScript)
 	cmd := exec.CommandContext(ctx, "swift", args...)
@@ -158,7 +158,7 @@ func parsePSArgs(output string) map[int][]string {
 	return result
 }
 
-func selectRavatarWindow(windows []macWindow, argsByPID map[int][]string) (*macWindow, bool) {
+func selectGaksiWindow(windows []macWindow, argsByPID map[int][]string) (*macWindow, bool) {
 	var best *macWindow
 	for i := range windows {
 		w := windows[i]
@@ -180,8 +180,8 @@ func selectRavatarWindow(windows []macWindow, argsByPID map[int][]string) (*macW
 }
 
 func betterWindow(a, b macWindow) bool {
-	aNamed := a.Name == "Ravatar"
-	bNamed := b.Name == "Ravatar"
+	aNamed := a.Name == "Gaksi"
+	bNamed := b.Name == "Gaksi"
 	if aNamed != bNamed {
 		return aNamed
 	}

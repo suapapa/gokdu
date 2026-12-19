@@ -7,10 +7,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/avatar"
-	"github.com/suapapa/guppet/internal/cue"
-	"github.com/suapapa/guppet/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/avatar"
+	"github.com/suapapa/gokdu/internal/cue"
+	"github.com/suapapa/gokdu/internal/debuglog"
 )
 
 const lateLimit = 80 * time.Millisecond

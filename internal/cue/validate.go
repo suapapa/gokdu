@@ -106,8 +106,8 @@ func unitRange(name string, v float64) error {
 	return nil
 }
 
-// KnownExpression reports whether name is a Ravatar expression.
+// KnownExpression reports whether name is a Gaksi expression.
 func KnownExpression(name string) bool { return expressions[name] }
 
-// KnownMotion reports whether name is a Ravatar motion.
+// KnownMotion reports whether name is a Gaksi motion.
 func KnownMotion(name string) bool { return motions[name] }

@@ -8,19 +8,19 @@ import (
 
 func TestLoadSetsMissingKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte("# comment\nexport GUPPET_TEST_ENV_A=\"from-file\"\nGUPPET_TEST_ENV_B=keep\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("# comment\nexport GOKDU_TEST_ENV_A=\"from-file\"\nGOKDU_TEST_ENV_B=keep\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GUPPET_TEST_ENV_B", "already")
-	t.Cleanup(func() { os.Unsetenv("GUPPET_TEST_ENV_A") })
+	t.Setenv("GOKDU_TEST_ENV_B", "already")
+	t.Cleanup(func() { os.Unsetenv("GOKDU_TEST_ENV_A") })
 
 	if err := Load(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := os.Getenv("GUPPET_TEST_ENV_A"); got != "from-file" {
+	if got := os.Getenv("GOKDU_TEST_ENV_A"); got != "from-file" {
 		t.Fatalf("A = %q", got)
 	}
-	if got := os.Getenv("GUPPET_TEST_ENV_B"); got != "already" {
+	if got := os.Getenv("GOKDU_TEST_ENV_B"); got != "already" {
 		t.Fatalf("B = %q", got)
 	}
 }

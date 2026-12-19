@@ -1,11 +1,11 @@
-module github.com/suapapa/guppet
+module github.com/suapapa/gokdu
 
 go 1.27.0
 
 require (
 	github.com/ebitengine/oto/v3 v3.5.1
 	github.com/hajimehoshi/go-mp3 v0.3.4
-	github.com/suapapa/ravatar/packages/go v0.0.0-20261214074504-ae7f8007f2bf
+	github.com/suapapa/gaksi/packages/go v0.0.0-20261219115208-11318f85f0b5
 	google.golang.org/grpc v1.86.0
 	gopkg.in/yaml.v3 v3.0.1
 )

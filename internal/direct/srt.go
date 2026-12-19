@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/suapapa/guppet/internal/cue"
-	"github.com/suapapa/guppet/internal/debuglog"
-	"github.com/suapapa/guppet/internal/srt"
+	"github.com/suapapa/gokdu/internal/cue"
+	"github.com/suapapa/gokdu/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/srt"
 )
 
-const srtSystemPrompt = `You direct a Ravatar performance from timed subtitles.
+const srtSystemPrompt = `You direct a Gaksi performance from timed subtitles.
 Return only JSON with this shape:
 {"cues":[{"at_ms":120,"do":"expression","name":"smile","duration_ms":900},{"at_ms":200,"do":"motion","name":"nod","duration_ms":1500}]}
 Times are milliseconds from the start of the audio. Choose natural start times and durations for each gesture and expression.

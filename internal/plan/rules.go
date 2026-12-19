@@ -9,11 +9,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/suapapa/guppet/internal/align"
-	"github.com/suapapa/guppet/internal/audio"
-	"github.com/suapapa/guppet/internal/cue"
-	"github.com/suapapa/guppet/internal/debuglog"
-	"github.com/suapapa/guppet/internal/script"
+	"github.com/suapapa/gokdu/internal/align"
+	"github.com/suapapa/gokdu/internal/audio"
+	"github.com/suapapa/gokdu/internal/cue"
+	"github.com/suapapa/gokdu/internal/debuglog"
+	"github.com/suapapa/gokdu/internal/script"
 )
 
 // Input is the material a planner uses to build a sheet.

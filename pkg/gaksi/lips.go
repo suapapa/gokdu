@@ -1,4 +1,4 @@
-package ravatar
+package gaksi
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	ravatarclient "github.com/suapapa/ravatar/packages/go"
-	"github.com/suapapa/ravatar/packages/go/ravatarv1"
+	gaksiclient "github.com/suapapa/gaksi/packages/go"
+	"github.com/suapapa/gaksi/packages/go/gaksiv1"
 	"google.golang.org/grpc"
 )
 
@@ -61,10 +61,10 @@ func buildLipConfig(opts []LipOption) (lipConfig, error) {
 	return cfg, nil
 }
 
-// SetTalking toggles Ravatar's procedural talking animation.
+// SetTalking toggles Gaksi's procedural talking animation.
 func (c *Client) SetTalking(ctx context.Context, talking bool) error {
-	_, err := c.raw.Talk(c.outgoing(ctx), &ravatarv1.TalkRequest{
-		Talking: ravatarclient.Bool(talking),
+	_, err := c.raw.Talk(c.outgoing(ctx), &gaksiv1.TalkRequest{
+		Talking: gaksiclient.Bool(talking),
 	})
 	return err
 }
@@ -79,20 +79,20 @@ func (c *Client) SetMouth(ctx context.Context, open float64, opts ...LipOption) 
 	if err != nil {
 		return err
 	}
-	req := &ravatarv1.TalkRequest{
-		Open:  ravatarclient.Float64(open),
-		TtlMs: ravatarclient.Uint64(ttlMillis(cfg.ttl)),
+	req := &gaksiv1.TalkRequest{
+		Open:  gaksiclient.Float64(open),
+		TtlMs: gaksiclient.Uint64(ttlMillis(cfg.ttl)),
 	}
 	if cfg.hasForm {
-		req.Form = ravatarclient.Float64(cfg.form)
+		req.Form = gaksiclient.Float64(cfg.form)
 	}
 	_, err = c.raw.Talk(c.outgoing(ctx), req)
 	return err
 }
 
-// LipStream streams real-time mouth openness frames to Ravatar.
+// LipStream streams real-time mouth openness frames to Gaksi.
 type LipStream struct {
-	stream grpc.ClientStreamingClient[ravatarv1.TalkFrame, ravatarv1.TalkResponse]
+	stream grpc.ClientStreamingClient[gaksiv1.TalkFrame, gaksiv1.TalkResponse]
 	cfg    lipConfig
 	mu     sync.Mutex
 	sent   int
@@ -157,10 +157,10 @@ func (s *LipStream) Close() error {
 			f := 0.0
 			formPtr = &f
 		}
-		if err := s.stream.Send(&ravatarv1.TalkFrame{
+		if err := s.stream.Send(&gaksiv1.TalkFrame{
 			Open:  0,
 			Form:  formPtr,
-			TtlMs: ravatarclient.Uint64(1),
+			TtlMs: gaksiclient.Uint64(1),
 		}); err != nil {
 			_ = s.stream.CloseSend()
 			return err
@@ -181,10 +181,10 @@ func (s *LipStream) sendFrame(open float64, form *float64) error {
 	if s.closed {
 		return fmt.Errorf("lip stream is closed")
 	}
-	err = s.stream.Send(&ravatarv1.TalkFrame{
+	err = s.stream.Send(&gaksiv1.TalkFrame{
 		Open:  clamped,
 		Form:  form,
-		TtlMs: ravatarclient.Uint64(ttlMillis(s.cfg.ttl)),
+		TtlMs: gaksiclient.Uint64(ttlMillis(s.cfg.ttl)),
 	})
 	if err != nil {
 		return err
