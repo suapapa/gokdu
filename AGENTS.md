@@ -10,8 +10,8 @@ Guidance for coding agents working in **gokdu** — a Go CLI that times Gaksi ex
 2. **Default address is `127.0.0.1:7781`.** Always pass an explicit address to `gaksi.Dial`. Override with `--addr` or `GOKDU_GAKSI_ADDR`. Playback and cue generation must not call `SwitchCharacter` or change window size or zoom.
 3. **Playback clock follows rendered samples.** Cue events and envelope lip sync are scheduled from the audio position, not from wall-clock sleeps alone.
 4. **Cue sheets are the execution source.** Scripts and tags produce a JSON/YAML sheet. Playback reads the saved sheet.
-5. **Secrets stay out of source.** Load `.env` from the working directory. `TTS_API_KEY` authenticates speech synthesis. `OPENAI_APIKEY` authenticates direction tagging. `GAKSI_API_TOKEN` is sent only when set. Never commit `.env` or print key values.
-6. **TTS matches `tts.sh`.** Speech requests go to `https://llm.homin.dev/v1/audio/speech` with model `tts`, voice default `clone:Jia-1`, MP3 output, language `Auto`, and the trailing input suffix used by that script.
+5. **Secrets stay out of source.** Load `.env` from the working directory. `OPENAI_APIKEY` authenticates both direction tagging and speech synthesis. `GAKSI_API_TOKEN` is sent only when set. Never commit `.env` or print key values.
+6. **TTS shares the OpenAI configuration.** Speech requests go to `OPENAI_ENDPOINT` (default `https://api.openai.com/v1`) with `/audio/speech` appended, using `OPENAI_TTS_MODEL` (default `tts`), voice default `clone:Jia-1`, MP3 output, language `Auto`, and the trailing input suffix used by `tts.sh`.
 7. **Sibling repository `../gaksi` is a control target.** Do not modify it from this project.
 
 ## Workspace Layout
@@ -61,7 +61,7 @@ go run ./cmd/gokdu speak --script FILE --out-dir DIR
 go run ./cmd/gokdu direct --text TEXT
 ```
 
-`speak` needs `TTS_API_KEY` in the environment or in `.env`. Plain scripts and `.srt` cue sheets require `OPENAI_APIKEY`; `OPENAI_ENDPOINT` defaults to `https://api.openai.com/v1` and `OPENAI_MODEL` defaults to `gpt-6.1-terra`. Missing `OPENAI_APIKEY` or invalid `OPENAI_*` settings abort cue generation. `play` and `doctor` check a running Gaksi gRPC server on the configured address.
+`speak` and `sheet` need `OPENAI_APIKEY`, `OPENAI_ENDPOINT`, and `OPENAI_TTS_MODEL` in the environment or in `.env`; `OPENAI_ENDPOINT` defaults to `https://api.openai.com/v1` and `OPENAI_TTS_MODEL` defaults to `tts`. Plain scripts and `.srt` cue sheets require `OPENAI_APIKEY`; `OPENAI_MODEL` defaults to `gpt-6.1-terra`. Missing `OPENAI_APIKEY` or invalid `OPENAI_*` settings abort cue generation. `play` and `doctor` check a running Gaksi gRPC server on the configured address.
 
 ## Document Index
 
