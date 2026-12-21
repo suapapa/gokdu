@@ -176,7 +176,7 @@ func TestCmdSheetPlainTextFailsWithoutCueSheetOnMissingAPIKey(t *testing.T) {
 	t.Setenv("OPENAI_ENDPOINT", "")
 	t.Setenv("OPENAI_APIKEY", "")
 	t.Setenv("OPENAI_MODEL", "")
-	t.Setenv("TTS_API_KEY", "dummy-tts")
+	t.Setenv("OPENAI_TTS_MODEL", "")
 
 	t.Run("explicit out-dir", func(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), "out")

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -116,5 +117,81 @@ func TestSynthesizeReturnsBodyOnFailure(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestNewFromEnvSharedOpenAIConfig(t *testing.T) {
+	env := map[string]string{
+		"OPENAI_APIKEY":    "shared-key",
+		"OPENAI_ENDPOINT":  "https://llm.homin.dev/v1",
+		"OPENAI_TTS_MODEL": "gpt-4o-mini-tts",
+	}
+	client, err := NewFromLookup(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.APIKey != "shared-key" {
+		t.Fatalf("apiKey = %q", client.APIKey)
+	}
+	if client.URL != "https://llm.homin.dev/v1/audio/speech" {
+		t.Fatalf("url = %q", client.URL)
+	}
+	if client.Model != "gpt-4o-mini-tts" {
+		t.Fatalf("model = %q", client.Model)
+	}
+}
+
+func TestNewFromEnvDefaults(t *testing.T) {
+	client, err := NewFromLookup(func(k string) string {
+		if k == "OPENAI_APIKEY" {
+			return "key"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.URL != "https://api.openai.com/v1/audio/speech" {
+		t.Fatalf("url = %q", client.URL)
+	}
+	if client.Model != "tts" {
+		t.Fatalf("model = %q", client.Model)
+	}
+}
+
+func TestNewFromEnvRequiresAPIKey(t *testing.T) {
+	_, err := NewFromLookup(func(string) string { return "" })
+	if err == nil || !strings.Contains(err.Error(), "OPENAI_APIKEY") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestNewFromEnvRejectsBadModel(t *testing.T) {
+	env := map[string]string{"OPENAI_APIKEY": "k", "OPENAI_TTS_MODEL": "bad model"}
+	_, err := NewFromLookup(func(k string) string { return env[k] })
+	if err == nil || !strings.Contains(err.Error(), "OPENAI_TTS_MODEL") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSpeechURL(t *testing.T) {
+	cases := []struct{ endpoint, want string }{
+		{"", "https://api.openai.com/v1/audio/speech"},
+		{"https://api.openai.com/v1", "https://api.openai.com/v1/audio/speech"},
+		{"https://api.openai.com", "https://api.openai.com/v1/audio/speech"},
+		{"https://llm.homin.dev/v1/", "https://llm.homin.dev/v1/audio/speech"},
+		{"https://llm.homin.dev/v1/audio/speech", "https://llm.homin.dev/v1/audio/speech"},
+	}
+	for _, tc := range cases {
+		got, err := SpeechURL(tc.endpoint)
+		if err != nil {
+			t.Fatalf("SpeechURL(%q): %v", tc.endpoint, err)
+		}
+		if got != tc.want {
+			t.Fatalf("SpeechURL(%q) = %q, want %q", tc.endpoint, got, tc.want)
+		}
+	}
+	if _, err := SpeechURL("not a url"); err == nil {
+		t.Fatal("expected error for invalid endpoint")
 	}
 }

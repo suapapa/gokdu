@@ -63,9 +63,9 @@ func okRunner(t *testing.T, env map[string]string) Runner {
 
 func TestRunnerAllOKAndNoSecretLeak(t *testing.T) {
 	env := map[string]string{
-		"OPENAI_APIKEY":   "secret-openai-xyz",
-		"TTS_API_KEY":     "secret-tts-xyz",
-		"GAKSI_API_TOKEN": "secret-gaksi-xyz",
+		"OPENAI_APIKEY":    "secret-openai-xyz",
+		"OPENAI_TTS_MODEL": "gpt-4o-mini-tts",
+		"GAKSI_API_TOKEN":  "***",
 	}
 	runner := okRunner(t, env)
 	repo := t.TempDir()
@@ -92,7 +92,7 @@ func TestRunnerAllOKAndNoSecretLeak(t *testing.T) {
 			t.Fatalf("report leaked secret %q:\n%s", secret, out)
 		}
 	}
-	for _, want := range []string{"[OK]", "gaksi", "openai", "https://api.openai.com/v1 (default)", "gpt-6.1-terra (default)", "tts", "record"} {
+	for _, want := range []string{"[OK]", "gaksi", "openai", "https://api.openai.com/v1 (default)", "gpt-6.1-terra (default)", "tts", "model=gpt-4o-mini-tts", "record"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected %q in output:\n%s", want, out)
 		}
@@ -103,7 +103,6 @@ func TestRunnerIndividualFailures(t *testing.T) {
 	baseEnv := func() map[string]string {
 		return map[string]string{
 			"OPENAI_APIKEY": "secret-openai",
-			"TTS_API_KEY":   "secret-tts",
 		}
 	}
 
@@ -123,7 +122,6 @@ func TestRunnerIndividualFailures(t *testing.T) {
 		env := map[string]string{
 			"OPENAPI_APIKEY":   "typo-secret",
 			"OPENAPI_ENDPOINT": "https://example.invalid/v1",
-			"TTS_API_KEY":      "secret-tts",
 		}
 		r := okRunner(t, env)
 		rep := r.Run(context.Background(), Options{})

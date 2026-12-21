@@ -28,8 +28,8 @@ gokdu의 기본 대상은 `127.0.0.1:7781`이다. 이 주소는 `gaksi.DefaultAd
 ## 2. 확정 사항
 
 - 오디오는 gokdu가 macOS 스피커로 직접 재생한다.
-- TTS는 `tts.sh`와 같은 speech API를 쓰고, 기본 목소리는 `clone:Jia-1`이다. 요청 형식은 `internal/tts`에 옮겨 두었다.
-- 인증 키는 소스에 넣지 않는다. TTS는 `TTS_API_KEY`, Gaksi 토큰이 필요해지면 `GAKSI_API_TOKEN`을 읽는다.
+- TTS는 OpenAI 호환 speech API(`OPENAI_ENDPOINT`의 `/audio/speech`)를 쓰고, 기본 목소리는 `clone:Jia-1`이다. 요청 형식은 `internal/tts`에 옮겨 두었다.
+- 인증 키는 소스에 넣지 않는다. TTS는 태그 붙이기와 `OPENAI_APIKEY`, `OPENAI_ENDPOINT`를 공유하고 모델은 `OPENAI_TTS_MODEL`로 고른다. Gaksi 토큰이 필요해지면 `GAKSI_API_TOKEN`을 읽는다.
 - 아바타 명령은 gRPC로만 보낸다. REST 클라이언트는 만들지 않는다.
 
 ## 3. Gaksi gRPC 사용 범위

@@ -18,7 +18,7 @@
 
 - Go 1.27
 - gRPC로 떠 있는 [Gaksi](https://github.com/suapapa/gaksi). 현재 기본 주소는 `127.0.0.1:7781`입니다.
-- 음성 합성에는 작업 디렉터리의 `.env`에 `TTS_API_KEY`가 필요합니다. `.env.example`을 복사해 값을 채우면 됩니다.
+- 음성 합성은 태그 붙이기와 `OPENAI_APIKEY`, `OPENAI_ENDPOINT`를 공유합니다. 모델은 `OPENAI_TTS_MODEL`로 고르며 기본값은 `tts`입니다. `.env.example`을 복사해 값을 채우면 됩니다.
 - 태그 없는 문장에 표정과 모션을 붙이려면 `.env`에 `OPENAI_APIKEY`를 넣습니다. `OPENAI_ENDPOINT`는 OpenAI 호환 base URL(기본 `https://api.openai.com/v1`)이고, `OPENAI_MODEL`의 기본값은 `gpt-6.1-terra`입니다. `OPENAI_APIKEY`가 없거나 `OPENAI_*` 설정이 잘못되면 태그 없는 대본이나 `.srt`로 큐시트를 만들지 않습니다.
 
 ```sh

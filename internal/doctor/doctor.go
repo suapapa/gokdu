@@ -290,7 +290,12 @@ func (r Runner) openAPITypoVars() []string {
 }
 
 func (r Runner) runTTS(ctx context.Context, timeout time.Duration) Check {
-	hasKey := strings.TrimSpace(r.getenv("TTS_API_KEY")) != ""
+	cfg := direct.EnvFromLookup(r.getenv)
+	hasKey := cfg.HasAPIKey
+	speechURL, urlErr := tts.SpeechURL(r.getenv("OPENAI_ENDPOINT"))
+	if urlErr != nil {
+		speechURL = ""
+	}
 	checkFn := r.CheckTTS
 	if checkFn == nil {
 		checkFn = defaultCheckTTS
@@ -298,22 +303,36 @@ func (r Runner) runTTS(ctx context.Context, timeout time.Duration) Check {
 	checkCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	reachErr := checkFn(checkCtx, tts.DefaultURL)
+	model := cfg.Model
+	if strings.TrimSpace(r.getenv("OPENAI_TTS_MODEL")) != "" {
+		model = strings.TrimSpace(r.getenv("OPENAI_TTS_MODEL"))
+	}
+
+	var reachErr error
+	if speechURL != "" {
+		reachErr = checkFn(checkCtx, speechURL)
+	}
 	keyState := "missing"
 	if hasKey {
 		keyState = "set"
 	}
-	if !hasKey || reachErr != nil {
-		detail := fmt.Sprintf("endpoint=%s key=%s reachable=%v", tts.DefaultURL, keyState, reachErr == nil)
+	if !hasKey || reachErr != nil || urlErr != nil {
+		detail := fmt.Sprintf("endpoint=%s model=%s key=%s reachable=%v", speechURL, model, keyState, reachErr == nil)
+		if urlErr != nil {
+			detail += fmt.Sprintf(" error=%v", urlErr)
+		}
 		if reachErr != nil {
 			detail += fmt.Sprintf(" error=%v", reachErr)
 		}
 		var hints []string
 		if !hasKey {
-			hints = append(hints, "set TTS_API_KEY in .env for `gokdu speak` and `gokdu sheet`")
+			hints = append(hints, "set OPENAI_APIKEY in .env for `gokdu speak` and `gokdu sheet`")
+		}
+		if urlErr != nil {
+			hints = append(hints, "fix OPENAI_ENDPOINT (absolute http(s) URL) in .env")
 		}
 		if reachErr != nil {
-			hints = append(hints, fmt.Sprintf("check network/TLS connectivity to %s", tts.DefaultURL))
+			hints = append(hints, fmt.Sprintf("check network/TLS connectivity to %s", speechURL))
 		}
 		return Check{
 			Name:   "tts",
@@ -325,7 +344,7 @@ func (r Runner) runTTS(ctx context.Context, timeout time.Duration) Check {
 	return Check{
 		Name:   "tts",
 		Status: StatusOK,
-		Detail: fmt.Sprintf("endpoint=%s key=set reachable=true", tts.DefaultURL),
+		Detail: fmt.Sprintf("endpoint=%s model=%s key=set reachable=true", speechURL, model),
 	}
 }
 
